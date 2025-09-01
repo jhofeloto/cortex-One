@@ -8,6 +8,8 @@ let currentSection = 'dashboard';
 // Charts
 let technologyChart = null;
 let pipelineChart = null;
+let performanceChart = null;
+let statusChart = null;
 let chartsInitialized = false;
 
 // Initialize application
@@ -15,6 +17,8 @@ document.addEventListener('DOMContentLoaded', function() {
     initializeNavigation();
     loadDashboardData();
     setupFilters();
+    setupModals();
+    setupNewProjectForm();
 });
 
 // Handle window resize properly for charts
@@ -518,11 +522,383 @@ function viewProjectDetail(projectId) {
     // This would typically open a modal or navigate to a detail page
 }
 
-// Placeholder functions for other sections
+// Investments functions
 async function loadInvestmentsData() {
-    console.log('Loading investments data...');
+    try {
+        showLoading('investments-section');
+        
+        const [investmentsResponse, summaryResponse] = await Promise.all([
+            axios.get('/api/investments'),
+            axios.get('/api/investments/summary')
+        ]);
+        
+        updateInvestmentsSummary(summaryResponse.data);
+        updateInvestmentsTable(investmentsResponse.data);
+        
+        hideLoading('investments-section');
+    } catch (error) {
+        console.error('Error loading investments data:', error);
+        showError('Error al cargar los datos de inversiones');
+        hideLoading('investments-section');
+    }
 }
 
+function updateInvestmentsSummary(summary) {
+    document.getElementById('investments-committed').textContent = formatCurrency(summary.total_amount || 0);
+    document.getElementById('investments-deployed').textContent = formatCurrency(summary.deployed_amount || 0);
+    document.getElementById('investments-avg-irr').textContent = summary.avg_irr ? `${summary.avg_irr.toFixed(1)}%` : 'N/A';
+}
+
+function updateInvestmentsTable(investments) {
+    const tbody = document.getElementById('investments-table');
+    if (!tbody) return;
+    
+    if (!investments || investments.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="px-6 py-4 text-center text-gray-500">No se encontraron inversiones</td></tr>';
+        return;
+    }
+    
+    tbody.innerHTML = investments.map(investment => `
+        <tr class="hover:bg-gray-50">
+            <td class="px-6 py-4 whitespace-nowrap">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0 h-8 w-8">
+                        <div class="h-8 w-8 rounded-full bg-${getTechnologyColor(investment.technology)}-500 flex items-center justify-center">
+                            <i class="${getTechnologyIcon(investment.technology)} text-white text-sm"></i>
+                        </div>
+                    </div>
+                    <div class="ml-4">
+                        <div class="text-sm font-medium text-gray-900">${investment.project_name}</div>
+                        <div class="text-sm text-gray-500">${investment.project_code}</div>
+                    </div>
+                </div>
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                ${formatCurrency(investment.investment_amount)}
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                ${formatDate(investment.investment_date)}
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                    ${getInvestmentTypeText(investment.investment_type)}
+                </span>
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                ${investment.ownership_percentage ? `${investment.ownership_percentage}%` : 'N/A'}
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap">
+                <span class="status-badge investment-${investment.status}">${getInvestmentStatusText(investment.status)}</span>
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                ${investment.expected_return ? `${investment.expected_return}%` : 'N/A'}
+            </td>
+        </tr>
+    `).join('');
+}
+
+// Portfolio functions
 async function loadPortfolioData() {
-    console.log('Loading portfolio data...');
+    try {
+        showLoading('portfolio-section');
+        
+        const performanceResponse = await axios.get('/api/portfolio/performance');
+        const latestPerformance = performanceResponse.data[0] || {};
+        
+        updatePortfolioSummary(latestPerformance);
+        updatePortfolioTable(performanceResponse.data);
+        
+        // Load charts data
+        setTimeout(() => {
+            createPerformanceChart(performanceResponse.data);
+            createStatusChart();
+        }, 100);
+        
+        hideLoading('portfolio-section');
+    } catch (error) {
+        console.error('Error loading portfolio data:', error);
+        showError('Error al cargar los datos del portfolio');
+        hideLoading('portfolio-section');
+    }
+}
+
+function updatePortfolioSummary(latest) {
+    document.getElementById('portfolio-value').textContent = formatCurrency(latest.portfolio_value || 0);
+    document.getElementById('portfolio-irr').textContent = latest.total_irr ? `${latest.total_irr}%` : 'N/A';
+    document.getElementById('portfolio-moic').textContent = latest.total_moic ? `${latest.total_moic}x` : 'N/A';
+    document.getElementById('portfolio-realized').textContent = formatCurrency(latest.realized_returns || 0);
+}
+
+function updatePortfolioTable(performanceData) {
+    const tbody = document.getElementById('portfolio-table');
+    if (!tbody) return;
+    
+    if (!performanceData || performanceData.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-4 text-center text-gray-500">No hay datos de performance</td></tr>';
+        return;
+    }
+    
+    tbody.innerHTML = performanceData.map(perf => `
+        <tr class="hover:bg-gray-50">
+            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                ${formatDate(perf.date)}
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                ${formatCurrency(perf.total_deployed || 0)}
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                ${formatCurrency(perf.total_committed || 0)}
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                ${formatCurrency(perf.portfolio_value || 0)}
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                ${perf.total_irr ? `${perf.total_irr}%` : 'N/A'}
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                ${perf.total_moic ? `${perf.total_moic}x` : 'N/A'}
+            </td>
+        </tr>
+    `).join('');
+}
+
+function createPerformanceChart(data) {
+    const ctx = document.getElementById('performanceChart');
+    if (!ctx || !data) return;
+    
+    if (performanceChart) {
+        performanceChart.destroy();
+        performanceChart = null;
+    }
+    
+    performanceChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: data.map(item => formatDate(item.date)),
+            datasets: [{
+                label: 'Valor Portfolio',
+                data: data.map(item => item.portfolio_value || 0),
+                borderColor: 'rgb(59, 130, 246)',
+                backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                tension: 0.4,
+                fill: true
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            aspectRatio: 1.5,
+            layout: {
+                padding: 10
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        callback: function(value) {
+                            return formatCurrencyShort(value);
+                        }
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return formatCurrency(context.raw);
+                        }
+                    }
+                }
+            },
+            animation: {
+                duration: 1000
+            }
+        }
+    });
+}
+
+function createStatusChart() {
+    const ctx = document.getElementById('statusChart');
+    if (!ctx) return;
+    
+    if (statusChart) {
+        statusChart.destroy();
+        statusChart = null;
+    }
+    
+    // Mock data for status distribution
+    const statusData = [
+        { status: 'Operacional', value: 45 },
+        { status: 'Construcción', value: 25 },
+        { status: 'Desarrollo', value: 20 },
+        { status: 'Pipeline', value: 10 }
+    ];
+    
+    statusChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: statusData.map(item => item.status),
+            datasets: [{
+                data: statusData.map(item => item.value),
+                backgroundColor: [
+                    '#10B981', // Green
+                    '#F59E0B', // Yellow
+                    '#3B82F6', // Blue
+                    '#6B7280'  // Gray
+                ],
+                borderWidth: 2,
+                borderColor: '#ffffff'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            aspectRatio: 1,
+            layout: {
+                padding: 10
+            },
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        padding: 15,
+                        usePointStyle: true,
+                        font: {
+                            size: 12
+                        }
+                    }
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return `${context.label}: ${context.raw}%`;
+                        }
+                    }
+                }
+            },
+            animation: {
+                duration: 1000
+            }
+        }
+    });
+}
+
+// Modal and form functions
+function setupModals() {
+    const modal = document.getElementById('new-project-modal');
+    const openBtns = ['new-project-btn-header'];
+    const closeBtns = ['close-modal', 'cancel-project'];
+    
+    // Open modal
+    openBtns.forEach(btnId => {
+        const btn = document.getElementById(btnId);
+        if (btn) {
+            btn.addEventListener('click', function() {
+                modal.classList.remove('hidden');
+                loadDevelopersForForm();
+            });
+        }
+    });
+    
+    // Close modal
+    closeBtns.forEach(btnId => {
+        const btn = document.getElementById(btnId);
+        if (btn) {
+            btn.addEventListener('click', function() {
+                modal.classList.add('hidden');
+                document.getElementById('new-project-form').reset();
+            });
+        }
+    });
+    
+    // Close modal on outside click
+    modal.addEventListener('click', function(e) {
+        if (e.target === modal) {
+            modal.classList.add('hidden');
+            document.getElementById('new-project-form').reset();
+        }
+    });
+}
+
+async function loadDevelopersForForm() {
+    try {
+        const response = await axios.get('/api/companies?type=developer');
+        const select = document.getElementById('developer-select');
+        
+        select.innerHTML = '<option value="">Seleccionar desarrollador</option>';
+        response.data.forEach(company => {
+            const option = document.createElement('option');
+            option.value = company.id;
+            option.textContent = company.name;
+            select.appendChild(option);
+        });
+    } catch (error) {
+        console.error('Error loading developers:', error);
+    }
+}
+
+function setupNewProjectForm() {
+    const form = document.getElementById('new-project-form');
+    if (!form) return;
+    
+    form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData(form);
+        const projectData = Object.fromEntries(formData.entries());
+        
+        // Convert numeric fields
+        if (projectData.capacity_mw) projectData.capacity_mw = parseFloat(projectData.capacity_mw);
+        if (projectData.target_investment) projectData.target_investment = parseFloat(projectData.target_investment);
+        if (projectData.investment_irr) projectData.investment_irr = parseFloat(projectData.investment_irr);
+        if (projectData.developer_id) projectData.developer_id = parseInt(projectData.developer_id);
+        
+        try {
+            await axios.post('/api/projects', projectData);
+            
+            // Close modal and reset form
+            document.getElementById('new-project-modal').classList.add('hidden');
+            form.reset();
+            
+            // Refresh projects data if we're on projects section
+            if (currentSection === 'projects') {
+                loadProjectsData();
+            }
+            
+            // Show success message
+            showSuccess('Proyecto creado exitosamente');
+        } catch (error) {
+            console.error('Error creating project:', error);
+            showError('Error al crear el proyecto');
+        }
+    });
+}
+
+// Utility functions for new data
+function getInvestmentTypeText(type) {
+    const types = {
+        equity: 'Equity',
+        debt: 'Deuda',
+        mezzanine: 'Mezzanine',
+        convertible: 'Convertible'
+    };
+    return types[type] || type;
+}
+
+function getInvestmentStatusText(status) {
+    const statuses = {
+        committed: 'Comprometido',
+        deployed: 'Desembolsado',
+        exited: 'Salida',
+        written_off: 'Cancelado'
+    };
+    return statuses[status] || status;
+}
+
+function showSuccess(message) {
+    // Simple success notification - could be enhanced with a proper notification system
+    alert('✓ ' + message);
 }

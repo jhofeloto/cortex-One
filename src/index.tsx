@@ -264,6 +264,45 @@ app.post('/api/companies', async (c) => {
 });
 
 // Investments endpoints
+app.get('/api/investments', async (c) => {
+  try {
+    const { env } = c;
+    
+    const result = await env.DB.prepare(`
+      SELECT i.*, p.name as project_name, p.project_code, p.technology
+      FROM investments i
+      LEFT JOIN projects p ON i.project_id = p.id
+      ORDER BY i.investment_date DESC
+    `).all();
+    
+    return c.json(result.results || []);
+  } catch (error) {
+    console.error('Investments API error:', error);
+    return c.json({ error: 'Failed to fetch investments' }, 500);
+  }
+});
+
+app.get('/api/investments/summary', async (c) => {
+  try {
+    const { env } = c;
+    
+    const summary = await env.DB.prepare(`
+      SELECT 
+        SUM(investment_amount) as total_amount,
+        SUM(CASE WHEN status = 'deployed' THEN investment_amount ELSE 0 END) as deployed_amount,
+        SUM(CASE WHEN status = 'committed' THEN investment_amount ELSE 0 END) as committed_amount,
+        AVG(expected_return) as avg_irr,
+        COUNT(*) as total_investments
+      FROM investments
+    `).first();
+    
+    return c.json(summary || {});
+  } catch (error) {
+    console.error('Investment summary API error:', error);
+    return c.json({ error: 'Failed to fetch investment summary' }, 500);
+  }
+});
+
 app.post('/api/investments', async (c) => {
   try {
     const { env } = c;
@@ -422,7 +461,7 @@ app.get('/', (c) => {
                         </div>
                     </div>
                     <div class="flex items-center space-x-4">
-                        <button class="bg-cortex-blue text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
+                        <button id="new-project-btn-header" class="bg-cortex-blue text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
                             <i class="fas fa-plus mr-2"></i>Nuevo Proyecto
                         </button>
                         <div class="flex items-center text-sm text-gray-500">
@@ -618,7 +657,333 @@ app.get('/', (c) => {
                     </table>
                 </div>
             </div>
+
+            <!-- Investments Section -->
+            <div id="investments-section" class="hidden space-y-6">
+                <div class="sm:flex sm:items-center">
+                    <div class="sm:flex-auto">
+                        <h1 class="text-xl font-semibold text-gray-900">Gestión de Inversiones</h1>
+                        <p class="mt-2 text-sm text-gray-700">Seguimiento de inversiones realizadas y comprometidas por Cortex Capital</p>
+                    </div>
+                    <div class="mt-4 sm:mt-0 sm:ml-16 sm:flex-none">
+                        <button id="new-investment-btn" type="button" class="inline-flex items-center justify-center rounded-md border border-transparent bg-cortex-green px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-green-700 focus:outline-none">
+                            <i class="fas fa-plus mr-2"></i>Nueva Inversión
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Investment Summary Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="bg-white overflow-hidden shadow rounded-lg">
+                        <div class="p-5">
+                            <div class="flex items-center">
+                                <div class="flex-shrink-0">
+                                    <i class="fas fa-hand-holding-usd text-cortex-green text-2xl"></i>
+                                </div>
+                                <div class="ml-5 w-0 flex-1">
+                                    <dl>
+                                        <dt class="text-sm font-medium text-gray-500 truncate">Total Comprometido</dt>
+                                        <dd class="text-lg font-medium text-gray-900" id="investments-committed">-</dd>
+                                    </dl>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white overflow-hidden shadow rounded-lg">
+                        <div class="p-5">
+                            <div class="flex items-center">
+                                <div class="flex-shrink-0">
+                                    <i class="fas fa-money-bill-wave text-cortex-blue text-2xl"></i>
+                                </div>
+                                <div class="ml-5 w-0 flex-1">
+                                    <dl>
+                                        <dt class="text-sm font-medium text-gray-500 truncate">Total Desembolsado</dt>
+                                        <dd class="text-lg font-medium text-gray-900" id="investments-deployed">-</dd>
+                                    </dl>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white overflow-hidden shadow rounded-lg">
+                        <div class="p-5">
+                            <div class="flex items-center">
+                                <div class="flex-shrink-0">
+                                    <i class="fas fa-chart-line text-cortex-orange text-2xl"></i>
+                                </div>
+                                <div class="ml-5 w-0 flex-1">
+                                    <dl>
+                                        <dt class="text-sm font-medium text-gray-500 truncate">IRR Promedio</dt>
+                                        <dd class="text-lg font-medium text-gray-900" id="investments-avg-irr">-</dd>
+                                    </dl>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Investments Table -->
+                <div class="bg-white shadow overflow-hidden sm:rounded-md">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Proyecto</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Monto</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fecha</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tipo</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Ownership</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Estado</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">IRR Esperado</th>
+                            </tr>
+                        </thead>
+                        <tbody id="investments-table" class="bg-white divide-y divide-gray-200">
+                            <!-- Investments will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Portfolio Section -->
+            <div id="portfolio-section" class="hidden space-y-6">
+                <div class="sm:flex sm:items-center">
+                    <div class="sm:flex-auto">
+                        <h1 class="text-xl font-semibold text-gray-900">Análisis de Portfolio</h1>
+                        <p class="mt-2 text-sm text-gray-700">Performance y análisis detallado del portfolio de Cortex Capital</p>
+                    </div>
+                </div>
+
+                <!-- Portfolio Performance Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div class="bg-white overflow-hidden shadow rounded-lg">
+                        <div class="p-5">
+                            <div class="flex items-center">
+                                <div class="flex-shrink-0">
+                                    <i class="fas fa-chart-area text-cortex-blue text-2xl"></i>
+                                </div>
+                                <div class="ml-5 w-0 flex-1">
+                                    <dl>
+                                        <dt class="text-sm font-medium text-gray-500 truncate">Valor Portfolio</dt>
+                                        <dd class="text-lg font-medium text-gray-900" id="portfolio-value">-</dd>
+                                    </dl>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white overflow-hidden shadow rounded-lg">
+                        <div class="p-5">
+                            <div class="flex items-center">
+                                <div class="flex-shrink-0">
+                                    <i class="fas fa-percentage text-cortex-green text-2xl"></i>
+                                </div>
+                                <div class="ml-5 w-0 flex-1">
+                                    <dl>
+                                        <dt class="text-sm font-medium text-gray-500 truncate">IRR Total</dt>
+                                        <dd class="text-lg font-medium text-gray-900" id="portfolio-irr">-</dd>
+                                    </dl>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white overflow-hidden shadow rounded-lg">
+                        <div class="p-5">
+                            <div class="flex items-center">
+                                <div class="flex-shrink-0">
+                                    <i class="fas fa-times-circle text-cortex-orange text-2xl"></i>
+                                </div>
+                                <div class="ml-5 w-0 flex-1">
+                                    <dl>
+                                        <dt class="text-sm font-medium text-gray-500 truncate">MOIC</dt>
+                                        <dd class="text-lg font-medium text-gray-900" id="portfolio-moic">-</dd>
+                                    </dl>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white overflow-hidden shadow rounded-lg">
+                        <div class="p-5">
+                            <div class="flex items-center">
+                                <div class="flex-shrink-0">
+                                    <i class="fas fa-coins text-yellow-500 text-2xl"></i>
+                                </div>
+                                <div class="ml-5 w-0 flex-1">
+                                    <dl>
+                                        <dt class="text-sm font-medium text-gray-500 truncate">Retornos Realizados</dt>
+                                        <dd class="text-lg font-medium text-gray-900" id="portfolio-realized">-</dd>
+                                    </dl>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Portfolio Charts -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Performance Over Time -->
+                    <div class="bg-white overflow-hidden shadow rounded-lg">
+                        <div class="px-4 py-5 sm:p-6">
+                            <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4">
+                                <i class="fas fa-chart-line mr-2"></i>Performance en el Tiempo
+                            </h3>
+                            <div style="position: relative; height: 300px; width: 100%;">
+                                <canvas id="performanceChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Allocation by Status -->
+                    <div class="bg-white overflow-hidden shadow rounded-lg">
+                        <div class="px-4 py-5 sm:p-6">
+                            <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4">
+                                <i class="fas fa-pie-chart mr-2"></i>Distribución por Estado
+                            </h3>
+                            <div style="position: relative; height: 300px; width: 100%;">
+                                <canvas id="statusChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Portfolio Performance Table -->
+                <div class="bg-white shadow overflow-hidden sm:rounded-md">
+                    <div class="px-4 py-5 sm:px-6">
+                        <h3 class="text-lg leading-6 font-medium text-gray-900">Historial de Performance</h3>
+                        <p class="mt-1 max-w-2xl text-sm text-gray-500">Performance histórica trimestral del portfolio</p>
+                    </div>
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fecha</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Desembolsado</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Comprometido</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Valor Portfolio</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">IRR</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">MOIC</th>
+                            </tr>
+                        </thead>
+                        <tbody id="portfolio-table" class="bg-white divide-y divide-gray-200">
+                            <!-- Portfolio performance will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </main>
+
+        <!-- Modal for New Project -->
+        <div id="new-project-modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden">
+            <div class="relative top-20 mx-auto p-5 border w-11/12 md:w-3/4 lg:w-1/2 shadow-lg rounded-md bg-white">
+                <div class="mt-3">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-medium text-gray-900">Crear Nuevo Proyecto</h3>
+                        <button id="close-modal" class="text-gray-400 hover:text-gray-600">
+                            <i class="fas fa-times text-xl"></i>
+                        </button>
+                    </div>
+                    
+                    <form id="new-project-form" class="space-y-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Nombre del Proyecto *</label>
+                                <input type="text" name="name" required class="mt-1 form-input" placeholder="ej. Solar Park Madrid">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Código del Proyecto *</label>
+                                <input type="text" name="project_code" required class="mt-1 form-input" placeholder="ej. SPM-001">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Tecnología *</label>
+                                <select name="technology" required class="mt-1 form-select">
+                                    <option value="">Seleccionar tecnología</option>
+                                    <option value="solar">Solar</option>
+                                    <option value="wind">Eólica</option>
+                                    <option value="hydro">Hidráulica</option>
+                                    <option value="battery">Almacenamiento</option>
+                                    <option value="geothermal">Geotérmica</option>
+                                    <option value="biomass">Biomasa</option>
+                                    <option value="hydrogen">Hidrógeno</option>
+                                    <option value="nuclear">Nuclear</option>
+                                    <option value="transmission">Transmisión</option>
+                                    <option value="other">Otro</option>
+                                </select>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Capacidad (MW)</label>
+                                <input type="number" name="capacity_mw" step="0.1" class="mt-1 form-input" placeholder="150.5">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Estado *</label>
+                                <select name="status" required class="mt-1 form-select">
+                                    <option value="pipeline">Pipeline</option>
+                                    <option value="development">Desarrollo</option>
+                                    <option value="construction">Construcción</option>
+                                    <option value="operational">Operacional</option>
+                                </select>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Etapa *</label>
+                                <select name="stage" required class="mt-1 form-select">
+                                    <option value="early_stage">Etapa Temprana</option>
+                                    <option value="development">Desarrollo</option>
+                                    <option value="ready_to_build">Listo para Construir</option>
+                                    <option value="under_construction">En Construcción</option>
+                                    <option value="operational">Operacional</option>
+                                </select>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Ubicación</label>
+                                <input type="text" name="location" class="mt-1 form-input" placeholder="Madrid, España">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">País</label>
+                                <input type="text" name="country" class="mt-1 form-input" placeholder="España">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Desarrollador</label>
+                                <select name="developer_id" class="mt-1 form-select" id="developer-select">
+                                    <option value="">Seleccionar desarrollador</option>
+                                </select>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Inversión Objetivo (USD)</label>
+                                <input type="number" name="target_investment" class="mt-1 form-input" placeholder="100000000">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">IRR Esperado (%)</label>
+                                <input type="number" name="investment_irr" step="0.1" class="mt-1 form-input" placeholder="12.5">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Fecha COD Esperada</label>
+                                <input type="date" name="expected_cod" class="mt-1 form-input">
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Descripción</label>
+                            <textarea name="description" rows="3" class="mt-1 form-input" placeholder="Descripción detallada del proyecto..."></textarea>
+                        </div>
+                        
+                        <div class="flex justify-end space-x-3 pt-6">
+                            <button type="button" id="cancel-project" class="btn-secondary">Cancelar</button>
+                            <button type="submit" class="btn-primary">Crear Proyecto</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
 
         <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
         <script src="/static/app.js"></script>
