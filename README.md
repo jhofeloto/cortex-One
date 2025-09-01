@@ -71,10 +71,10 @@
 - **Información Detallada**: Métricas financieras, inversiones asociadas, documentos
 
 ### Navegación
-- **Dashboard**: Vista ejecutiva con métricas clave
-- **Proyectos**: Gestión completa de proyectos de energía
-- **Inversiones**: [En desarrollo] Gestión de inversiones
-- **Portfolio**: [En desarrollo] Análisis de rendimiento
+- **Dashboard**: Vista ejecutiva con métricas clave, gráficos y proyectos recientes
+- **Proyectos**: Gestión completa de proyectos con filtros, tabla y modal de creación
+- **Inversiones**: ✅ Análisis completo de inversiones con métricas y tabla detallada
+- **Portfolio**: ✅ Performance histórico, gráficos de tendencias y análisis de distribución
 
 ## Datos de Muestra Incluidos
 - **5 Proyectos de Energía**: Solar, eólica, hidráulica y almacenamiento
@@ -87,47 +87,64 @@
 ## Estado del Desarrollo
 
 ### ✅ Funciones Completadas
-- [x] Estructura de base de datos completa
-- [x] API backend con Hono framework
-- [x] Dashboard ejecutivo con visualizaciones
-- [x] Gestión básica de proyectos
-- [x] Sistema de filtros y búsqueda
-- [x] Integración con Cloudflare D1
-- [x] Interfaz responsiva con Tailwind CSS
-- [x] Gráficos interactivos con Chart.js
+- [x] **Estructura de base de datos completa** - Esquema robusto para gestión de inversiones
+- [x] **API backend completa** - Hono framework con endpoints RESTful
+- [x] **Dashboard ejecutivo** - Métricas clave, gráficos y proyectos recientes
+- [x] **Gestión completa de proyectos** - CRUD, filtros, búsqueda, modal de creación
+- [x] **Sección de Inversiones** - Tabla completa, métricas resumen, análisis detallado
+- [x] **Sección de Portfolio** - Performance, gráficos históricos, análisis de distribución
+- [x] **Sistema de navegación** - Navegación fluida entre todas las secciones
+- [x] **Integración con Cloudflare D1** - Base de datos local y remota
+- [x] **Interfaz responsiva** - Tailwind CSS con diseño moderno
+- [x] **Gráficos interactivos** - Chart.js con múltiples tipos de visualización
+- [x] **Formularios modales** - Creación de proyectos con validación
 
 ### 🔄 URIs Funcionales Actualmente
-- `GET /` - Dashboard principal
-- `GET /api/dashboard` - Métricas del dashboard
-- `GET /api/projects` - Lista de proyectos (con filtros)
-- `GET /api/projects/:id` - Detalle de proyecto específico
-- `POST /api/projects` - Crear nuevo proyecto
-- `GET /api/companies` - Lista de compañías
+
+**Frontend:**
+- `GET /` - Dashboard principal con navegación completa
+- Sección Dashboard: Métricas, gráficos y proyectos recientes
+- Sección Proyectos: Gestión completa con filtros y tabla
+- Sección Inversiones: Análisis de inversiones y métricas
+- Sección Portfolio: Performance y análisis histórico
+
+**API Backend:**
+- `GET /api/dashboard` - Métricas agregadas del dashboard
+- `GET /api/projects` - Lista de proyectos (con filtros por estado/tecnología/etapa)
+- `GET /api/projects/:id` - Detalle completo de proyecto específico
+- `POST /api/projects` - Crear nuevo proyecto (modal funcional)
+- `GET /api/companies` - Lista de compañías (con filtro por tipo)
 - `POST /api/companies` - Crear nueva compañía
+- `GET /api/investments` - Lista completa de inversiones con proyectos asociados
+- `GET /api/investments/summary` - Métricas resumen de inversiones
 - `POST /api/investments` - Crear nueva inversión
-- `GET /api/portfolio/performance` - Performance del portfolio
-- `GET /api/analytics/technology-allocation` - Distribución por tecnología
-- `GET /api/analytics/investment-pipeline` - Pipeline de inversiones
+- `GET /api/portfolio/performance` - Historial de performance del portfolio
+- `GET /api/analytics/technology-allocation` - Distribución de inversión por tecnología
+- `GET /api/analytics/investment-pipeline` - Análisis del pipeline por etapa
 
 ### 🚧 Funciones Pendientes
-- [ ] Sistema de autenticación y roles de usuario
-- [ ] Módulo completo de gestión de inversiones
-- [ ] Reportes financieros avanzados
-- [ ] Gestión de documentos con upload
-- [ ] Notificaciones y alertas
-- [ ] Dashboard de due diligence
-- [ ] Exportación de datos (Excel, PDF)
-- [ ] API para integración con sistemas externos
+- [ ] **Sistema de autenticación** - Login, roles de usuario, permisos
+- [ ] **Modal de Nueva Inversión** - Formulario para crear inversiones desde la UI
+- [ ] **Dashboard de Due Diligence** - Tracking detallado de progreso por categoría
+- [ ] **Gestión de documentos** - Upload, descarga y organización de archivos
+- [ ] **Reportes financieros avanzados** - Generación automática de reportes
+- [ ] **Notificaciones y alertas** - Sistema de notificaciones por email/UI
+- [ ] **Exportación de datos** - Excel, PDF para reportes y análisis
+- [ ] **API para integración externa** - Webhooks y APIs para sistemas ERP/contables
+- [ ] **Detalle de proyecto individual** - Vista completa con due diligence y documentos
+- [ ] **Análisis de riesgo** - Métricas de riesgo por proyecto y portfolio
 
 ### 📈 Próximos Pasos Recomendados
-1. **Implementar autenticación**: Sistema de login con roles diferenciados
-2. **Completar módulo de inversiones**: CRUD completo y workflows
-3. **Dashboard de due diligence**: Tracking detallado de progreso
-4. **Reportes avanzados**: Generación automática de reportes
-5. **Sistema de notificaciones**: Alertas por email y en plataforma
-6. **Integración externa**: APIs para sistemas contables/ERP
-7. **Móvil responsive**: Optimización para dispositivos móviles
-8. **Testing automatizado**: Suite de tests para APIs y frontend
+1. **Modal de Nueva Inversión**: Completar CRUD de inversiones desde la UI
+2. **Detalle de Proyecto**: Vista individual con due diligence, documentos y métricas
+3. **Dashboard de Due Diligence**: Tracking centralizado de progreso por categoría
+4. **Autenticación y Roles**: Sistema de login con permisos diferenciados
+5. **Reportes PDF/Excel**: Exportación automática de análisis y performance
+6. **Sistema de Notificaciones**: Alertas para hitos y fechas importantes
+7. **Gestión Documental**: Upload y organización de documentos por proyecto
+8. **APIs de Integración**: Conectores para sistemas ERP y contables
+9. **Análisis de Riesgo**: Métricas avanzadas de riesgo y exposición
+10. **Testing Automatizado**: Suite completa de tests para backend y frontend
 
 ## Tecnologías Utilizadas
 - **Backend**: Hono Framework (TypeScript)
