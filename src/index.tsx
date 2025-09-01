@@ -461,12 +461,68 @@ app.get('/', (c) => {
                         </div>
                     </div>
                     <div class="flex items-center space-x-4">
-                        <button id="new-project-btn-header" class="bg-cortex-blue text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
-                            <i class="fas fa-plus mr-2"></i>Nuevo Proyecto
-                        </button>
-                        <div class="flex items-center text-sm text-gray-500">
-                            <i class="fas fa-user-circle text-lg mr-2"></i>
-                            Usuario
+                        <!-- Unified Action Button with Dropdown -->
+                        <div class="relative">
+                            <button id="action-dropdown-btn" class="bg-cortex-blue text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 flex items-center">
+                                <i class="fas fa-plus mr-2"></i>Nuevo
+                                <i class="fas fa-chevron-down ml-2 text-xs"></i>
+                            </button>
+                            <div id="action-dropdown" class="hidden absolute right-0 mt-2 w-56 rounded-md shadow-lg bg-white ring-1 ring-black ring-opacity-5 z-50">
+                                <div class="py-1" role="menu">
+                                    <button id="new-project-action" class="group flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" role="menuitem">
+                                        <i class="fas fa-solar-panel mr-3 text-cortex-blue"></i>
+                                        <div class="text-left">
+                                            <div class="font-medium">Nuevo Proyecto</div>
+                                            <div class="text-xs text-gray-500">Crear proyecto de energía</div>
+                                        </div>
+                                    </button>
+                                    <button id="new-investment-action" class="group flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" role="menuitem">
+                                        <i class="fas fa-hand-holding-usd mr-3 text-cortex-green"></i>
+                                        <div class="text-left">
+                                            <div class="font-medium">Nueva Inversión</div>
+                                            <div class="text-xs text-gray-500">Registrar inversión en proyecto</div>
+                                        </div>
+                                    </button>
+                                    <button id="new-company-action" class="group flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" role="menuitem">
+                                        <i class="fas fa-building mr-3 text-cortex-orange"></i>
+                                        <div class="text-left">
+                                            <div class="font-medium">Nueva Compañía</div>
+                                            <div class="text-xs text-gray-500">Añadir desarrollador/contractor</div>
+                                        </div>
+                                    </button>
+                                    <hr class="border-gray-200 my-1">
+                                    <button id="import-data-action" class="group flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" role="menuitem">
+                                        <i class="fas fa-upload mr-3 text-gray-600"></i>
+                                        <div class="text-left">
+                                            <div class="font-medium">Importar Datos</div>
+                                            <div class="text-xs text-gray-500">Excel, CSV o JSON</div>
+                                        </div>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- User Menu -->
+                        <div class="relative">
+                            <button id="user-menu-btn" class="flex items-center text-sm text-gray-500 hover:text-gray-700">
+                                <i class="fas fa-user-circle text-lg mr-2"></i>
+                                <span id="user-name">Usuario</span>
+                                <i class="fas fa-chevron-down ml-1 text-xs"></i>
+                            </button>
+                            <div id="user-menu" class="hidden absolute right-0 mt-2 w-48 rounded-md shadow-lg bg-white ring-1 ring-black ring-opacity-5 z-50">
+                                <div class="py-1">
+                                    <a href="#profile" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                                        <i class="fas fa-user mr-2"></i>Perfil
+                                    </a>
+                                    <a href="#settings" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                                        <i class="fas fa-cog mr-2"></i>Configuración
+                                    </a>
+                                    <hr class="border-gray-200 my-1">
+                                    <button id="logout-btn" class="w-full text-left block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                                        <i class="fas fa-sign-out-alt mr-2"></i>Cerrar Sesión
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -666,9 +722,10 @@ app.get('/', (c) => {
                         <p class="mt-2 text-sm text-gray-700">Seguimiento de inversiones realizadas y comprometidas por Cortex Capital</p>
                     </div>
                     <div class="mt-4 sm:mt-0 sm:ml-16 sm:flex-none">
-                        <button id="new-investment-btn" type="button" class="inline-flex items-center justify-center rounded-md border border-transparent bg-cortex-green px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-green-700 focus:outline-none">
-                            <i class="fas fa-plus mr-2"></i>Nueva Inversión
-                        </button>
+                        <div class="text-sm text-gray-500">
+                            <i class="fas fa-info-circle mr-1"></i>
+                            Use el botón "Nuevo" en el header para crear inversiones
+                        </div>
                     </div>
                 </div>
 
@@ -872,8 +929,10 @@ app.get('/', (c) => {
             </div>
         </main>
 
+        <!-- Modals -->
+        
         <!-- Modal for New Project -->
-        <div id="new-project-modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden">
+        <div id="new-project-modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden z-50">
             <div class="relative top-20 mx-auto p-5 border w-11/12 md:w-3/4 lg:w-1/2 shadow-lg rounded-md bg-white">
                 <div class="mt-3">
                     <div class="flex items-center justify-between mb-4">
@@ -985,7 +1044,177 @@ app.get('/', (c) => {
             </div>
         </div>
 
+        <!-- Modal for New Investment -->
+        <div id="new-investment-modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden z-50">
+            <div class="relative top-20 mx-auto p-5 border w-11/12 md:w-3/4 lg:w-1/2 shadow-lg rounded-md bg-white">
+                <div class="mt-3">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-medium text-gray-900">Crear Nueva Inversión</h3>
+                        <button class="close-modal text-gray-400 hover:text-gray-600">
+                            <i class="fas fa-times text-xl"></i>
+                        </button>
+                    </div>
+                    
+                    <form id="new-investment-form" class="space-y-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Proyecto *</label>
+                                <select name="project_id" required class="mt-1 form-select" id="investment-project-select">
+                                    <option value="">Seleccionar proyecto</option>
+                                </select>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Monto de Inversión (USD) *</label>
+                                <input type="number" name="investment_amount" required class="mt-1 form-input" placeholder="50000000">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Fecha de Inversión *</label>
+                                <input type="date" name="investment_date" required class="mt-1 form-input">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Tipo de Inversión *</label>
+                                <select name="investment_type" required class="mt-1 form-select">
+                                    <option value="">Seleccionar tipo</option>
+                                    <option value="equity">Equity</option>
+                                    <option value="debt">Deuda</option>
+                                    <option value="mezzanine">Mezzanine</option>
+                                    <option value="convertible">Convertible</option>
+                                </select>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Porcentaje de Ownership (%)</label>
+                                <input type="number" name="ownership_percentage" step="0.1" max="100" class="mt-1 form-input" placeholder="25.0">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Estado *</label>
+                                <select name="status" required class="mt-1 form-select">
+                                    <option value="committed">Comprometido</option>
+                                    <option value="deployed">Desembolsado</option>
+                                </select>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">IRR Esperado (%)</label>
+                                <input type="number" name="expected_return" step="0.1" class="mt-1 form-input" placeholder="12.5">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Valoración Actual (USD)</label>
+                                <input type="number" name="current_valuation" class="mt-1 form-input" placeholder="55000000">
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Notas</label>
+                            <textarea name="notes" rows="3" class="mt-1 form-input" placeholder="Notas adicionales sobre la inversión..."></textarea>
+                        </div>
+                        
+                        <div class="flex justify-end space-x-3 pt-6">
+                            <button type="button" class="cancel-modal btn-secondary">Cancelar</button>
+                            <button type="submit" class="btn-primary">Crear Inversión</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal for New Company -->
+        <div id="new-company-modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden z-50">
+            <div class="relative top-20 mx-auto p-5 border w-11/12 md:w-3/4 lg:w-1/2 shadow-lg rounded-md bg-white">
+                <div class="mt-3">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-medium text-gray-900">Crear Nueva Compañía</h3>
+                        <button class="close-modal text-gray-400 hover:text-gray-600">
+                            <i class="fas fa-times text-xl"></i>
+                        </button>
+                    </div>
+                    
+                    <form id="new-company-form" class="space-y-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Nombre de la Compañía *</label>
+                                <input type="text" name="name" required class="mt-1 form-input" placeholder="ej. Renewable Energy Corp">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Tipo *</label>
+                                <select name="type" required class="mt-1 form-select">
+                                    <option value="">Seleccionar tipo</option>
+                                    <option value="developer">Desarrollador</option>
+                                    <option value="utility">Utility</option>
+                                    <option value="contractor">Contratista</option>
+                                    <option value="investor">Inversionista</option>
+                                    <option value="other">Otro</option>
+                                </select>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Email de Contacto</label>
+                                <input type="email" name="contact_email" class="mt-1 form-input" placeholder="contact@company.com">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Teléfono</label>
+                                <input type="tel" name="contact_phone" class="mt-1 form-input" placeholder="+1 555-0123">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">País</label>
+                                <input type="text" name="country" class="mt-1 form-input" placeholder="España">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Sitio Web</label>
+                                <input type="url" name="website" class="mt-1 form-input" placeholder="https://company.com">
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Descripción</label>
+                            <textarea name="description" rows="3" class="mt-1 form-input" placeholder="Descripción de la compañía y sus actividades..."></textarea>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Dirección</label>
+                            <textarea name="address" rows="2" class="mt-1 form-input" placeholder="Dirección completa de la compañía..."></textarea>
+                        </div>
+                        
+                        <div class="flex justify-end space-x-3 pt-6">
+                            <button type="button" class="cancel-modal btn-secondary">Cancelar</button>
+                            <button type="submit" class="btn-primary">Crear Compañía</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Login Modal for Google Auth -->
+        <div id="login-modal" class="fixed inset-0 bg-gray-600 bg-opacity-75 flex items-center justify-center z-50 hidden">
+            <div class="auth-card">
+                <div class="text-center mb-8">
+                    <i class="fas fa-bolt text-cortex-blue text-4xl mb-4"></i>
+                    <h1 class="text-2xl font-bold text-gray-900 mb-2">Cortex Energy</h1>
+                    <p class="text-gray-600">Inicia sesión para acceder al sistema de gestión de inversiones</p>
+                </div>
+                
+                <button id="google-login-btn" class="google-btn">
+                    <img src="https://developers.google.com/identity/images/g-logo.png" alt="Google">
+                    Continuar con Google
+                </button>
+                
+                <div class="mt-6 text-center text-sm text-gray-500">
+                    <p>Al continuar, aceptas nuestros términos de uso y política de privacidad</p>
+                </div>
+            </div>
+        </div>
+
         <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+        <script src="https://accounts.google.com/gsi/client" async defer></script>
         <script src="/static/app.js"></script>
     </body>
     </html>

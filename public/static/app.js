@@ -4,6 +4,8 @@
 let dashboardData = null;
 let projectsData = [];
 let currentSection = 'dashboard';
+let currentUser = null;
+let isAuthenticated = false;
 
 // Charts
 let technologyChart = null;
@@ -14,11 +16,13 @@ let chartsInitialized = false;
 
 // Initialize application
 document.addEventListener('DOMContentLoaded', function() {
+    checkAuthentication();
     initializeNavigation();
-    loadDashboardData();
+    setupDropdowns();
     setupFilters();
     setupModals();
-    setupNewProjectForm();
+    setupAllForms();
+    setupGoogleAuth();
 });
 
 // Handle window resize properly for charts
@@ -844,6 +848,14 @@ function setupNewProjectForm() {
     const form = document.getElementById('new-project-form');
     if (!form) return;
     
+    // Set default date to one year from now for COD
+    const codInput = form.querySelector('input[name="expected_cod"]');
+    if (codInput) {
+        const nextYear = new Date();
+        nextYear.setFullYear(nextYear.getFullYear() + 1);
+        codInput.valueAsDate = nextYear;
+    }
+    
     form.addEventListener('submit', async function(e) {
         e.preventDefault();
         
@@ -901,4 +913,261 @@ function getInvestmentStatusText(status) {
 function showSuccess(message) {
     // Simple success notification - could be enhanced with a proper notification system
     alert('✓ ' + message);
+}
+
+// Authentication functions
+function checkAuthentication() {
+    // Check if user is authenticated (localStorage or server-side check)
+    const savedUser = localStorage.getItem('cortex_user');
+    if (savedUser) {
+        currentUser = JSON.parse(savedUser);
+        isAuthenticated = true;
+        updateUserDisplay();
+        loadDashboardData();
+    } else {
+        showLoginModal();
+    }
+}
+
+function showLoginModal() {
+    document.getElementById('login-modal').classList.remove('hidden');
+}
+
+function hideLoginModal() {
+    document.getElementById('login-modal').classList.add('hidden');
+}
+
+function updateUserDisplay() {
+    const userNameElement = document.getElementById('user-name');
+    if (currentUser && userNameElement) {
+        userNameElement.textContent = currentUser.name || 'Usuario';
+    }
+}
+
+function setupGoogleAuth() {
+    // Google Sign-In configuration
+    window.google?.accounts.id.initialize({
+        client_id: 'your-google-client-id.apps.googleusercontent.com', // Replace with actual client ID
+        callback: handleGoogleCallback
+    });
+
+    const googleBtn = document.getElementById('google-login-btn');
+    if (googleBtn) {
+        googleBtn.addEventListener('click', function() {
+            // For demo purposes, simulate successful login
+            handleMockGoogleLogin();
+        });
+    }
+}
+
+function handleMockGoogleLogin() {
+    // Mock user data for demo
+    const mockUser = {
+        id: 'mock-user-1',
+        name: 'Juan Pérez',
+        email: 'juan.perez@cortexcapital.com',
+        role: 'investment_manager',
+        picture: 'https://via.placeholder.com/40'
+    };
+    
+    currentUser = mockUser;
+    isAuthenticated = true;
+    localStorage.setItem('cortex_user', JSON.stringify(mockUser));
+    
+    hideLoginModal();
+    updateUserDisplay();
+    loadDashboardData();
+}
+
+function handleGoogleCallback(response) {
+    // Handle actual Google OAuth response
+    console.log('Google login response:', response);
+    // Process JWT token and create user session
+}
+
+function logout() {
+    currentUser = null;
+    isAuthenticated = false;
+    localStorage.removeItem('cortex_user');
+    showLoginModal();
+}
+
+// Dropdown functions
+function setupDropdowns() {
+    // Action dropdown
+    const actionBtn = document.getElementById('action-dropdown-btn');
+    const actionDropdown = document.getElementById('action-dropdown');
+    
+    if (actionBtn && actionDropdown) {
+        actionBtn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            actionDropdown.classList.toggle('hidden');
+        });
+        
+        // Action handlers
+        document.getElementById('new-project-action')?.addEventListener('click', () => {
+            actionDropdown.classList.add('hidden');
+            document.getElementById('new-project-modal').classList.remove('hidden');
+            loadDevelopersForForm();
+        });
+        
+        document.getElementById('new-investment-action')?.addEventListener('click', () => {
+            actionDropdown.classList.add('hidden');
+            document.getElementById('new-investment-modal').classList.remove('hidden');
+            loadProjectsForInvestmentForm();
+        });
+        
+        document.getElementById('new-company-action')?.addEventListener('click', () => {
+            actionDropdown.classList.add('hidden');
+            document.getElementById('new-company-modal').classList.remove('hidden');
+        });
+        
+        document.getElementById('import-data-action')?.addEventListener('click', () => {
+            actionDropdown.classList.add('hidden');
+            alert('Función de importar datos en desarrollo');
+        });
+    }
+    
+    // User dropdown
+    const userBtn = document.getElementById('user-menu-btn');
+    const userMenu = document.getElementById('user-menu');
+    
+    if (userBtn && userMenu) {
+        userBtn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            userMenu.classList.toggle('hidden');
+        });
+        
+        document.getElementById('logout-btn')?.addEventListener('click', logout);
+    }
+    
+    // Close dropdowns when clicking outside
+    document.addEventListener('click', function() {
+        actionDropdown?.classList.add('hidden');
+        userMenu?.classList.add('hidden');
+    });
+}
+
+// Enhanced modal setup
+function setupModals() {
+    const modals = ['new-project-modal', 'new-investment-modal', 'new-company-modal'];
+    
+    modals.forEach(modalId => {
+        const modal = document.getElementById(modalId);
+        if (!modal) return;
+        
+        // Close modal handlers
+        const closeBtns = modal.querySelectorAll('.close-modal, .cancel-modal');
+        closeBtns.forEach(btn => {
+            btn.addEventListener('click', function() {
+                modal.classList.add('hidden');
+                const form = modal.querySelector('form');
+                if (form) form.reset();
+            });
+        });
+        
+        // Close on outside click
+        modal.addEventListener('click', function(e) {
+            if (e.target === modal) {
+                modal.classList.add('hidden');
+                const form = modal.querySelector('form');
+                if (form) form.reset();
+            }
+        });
+    });
+}
+
+// Setup all forms
+function setupAllForms() {
+    setupNewProjectForm();
+    setupNewInvestmentForm();
+    setupNewCompanyForm();
+}
+
+function setupNewInvestmentForm() {
+    const form = document.getElementById('new-investment-form');
+    if (!form) return;
+    
+    // Set default date to today
+    const dateInput = form.querySelector('input[name="investment_date"]');
+    if (dateInput) {
+        dateInput.valueAsDate = new Date();
+    }
+    
+    form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData(form);
+        const investmentData = Object.fromEntries(formData.entries());
+        
+        // Convert numeric fields
+        if (investmentData.investment_amount) investmentData.investment_amount = parseFloat(investmentData.investment_amount);
+        if (investmentData.ownership_percentage) investmentData.ownership_percentage = parseFloat(investmentData.ownership_percentage);
+        if (investmentData.expected_return) investmentData.expected_return = parseFloat(investmentData.expected_return);
+        if (investmentData.current_valuation) investmentData.current_valuation = parseFloat(investmentData.current_valuation);
+        if (investmentData.project_id) investmentData.project_id = parseInt(investmentData.project_id);
+        
+        // Set default currency
+        investmentData.investment_currency = 'USD';
+        
+        try {
+            await axios.post('/api/investments', investmentData);
+            
+            // Close modal and reset form
+            document.getElementById('new-investment-modal').classList.add('hidden');
+            form.reset();
+            
+            // Refresh investments data if we're on investments section
+            if (currentSection === 'investments') {
+                loadInvestmentsData();
+            }
+            
+            showSuccess('Inversión creada exitosamente');
+        } catch (error) {
+            console.error('Error creating investment:', error);
+            showError('Error al crear la inversión');
+        }
+    });
+}
+
+function setupNewCompanyForm() {
+    const form = document.getElementById('new-company-form');
+    if (!form) return;
+    
+    form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData(form);
+        const companyData = Object.fromEntries(formData.entries());
+        
+        try {
+            await axios.post('/api/companies', companyData);
+            
+            // Close modal and reset form
+            document.getElementById('new-company-modal').classList.add('hidden');
+            form.reset();
+            
+            showSuccess('Compañía creada exitosamente');
+        } catch (error) {
+            console.error('Error creating company:', error);
+            showError('Error al crear la compañía');
+        }
+    });
+}
+
+async function loadProjectsForInvestmentForm() {
+    try {
+        const response = await axios.get('/api/projects');
+        const select = document.getElementById('investment-project-select');
+        
+        select.innerHTML = '<option value="">Seleccionar proyecto</option>';
+        response.data.forEach(project => {
+            const option = document.createElement('option');
+            option.value = project.id;
+            option.textContent = `${project.name} (${project.project_code})`;
+            select.appendChild(option);
+        });
+    } catch (error) {
+        console.error('Error loading projects for investment form:', error);
+    }
 }
