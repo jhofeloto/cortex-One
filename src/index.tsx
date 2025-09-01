@@ -513,7 +513,9 @@ app.get('/', (c) => {
                             <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4">
                                 <i class="fas fa-chart-pie mr-2"></i>Distribución por Tecnología
                             </h3>
-                            <canvas id="technologyChart" width="400" height="200"></canvas>
+                            <div style="position: relative; height: 300px; width: 100%;">
+                                <canvas id="technologyChart"></canvas>
+                            </div>
                         </div>
                     </div>
 
@@ -523,7 +525,9 @@ app.get('/', (c) => {
                             <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4">
                                 <i class="fas fa-funnel-dollar mr-2"></i>Pipeline de Inversiones
                             </h3>
-                            <canvas id="pipelineChart" width="400" height="200"></canvas>
+                            <div style="position: relative; height: 300px; width: 100%;">
+                                <canvas id="pipelineChart"></canvas>
+                            </div>
                         </div>
                     </div>
                 </div>

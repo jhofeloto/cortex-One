@@ -8,12 +8,27 @@ let currentSection = 'dashboard';
 // Charts
 let technologyChart = null;
 let pipelineChart = null;
+let chartsInitialized = false;
 
 // Initialize application
 document.addEventListener('DOMContentLoaded', function() {
     initializeNavigation();
     loadDashboardData();
     setupFilters();
+});
+
+// Handle window resize properly for charts
+let resizeTimeout;
+window.addEventListener('resize', function() {
+    clearTimeout(resizeTimeout);
+    resizeTimeout = setTimeout(function() {
+        if (technologyChart) {
+            technologyChart.resize();
+        }
+        if (pipelineChart) {
+            pipelineChart.resize();
+        }
+    }, 250);
 });
 
 // Navigation handling
@@ -94,8 +109,12 @@ async function loadDashboardData() {
             axios.get('/api/analytics/investment-pipeline')
         ]);
         
-        createTechnologyChart(technologyResponse.data);
-        createPipelineChart(pipelineResponse.data);
+        // Only initialize charts once or when data changes
+        setTimeout(() => {
+            createTechnologyChart(technologyResponse.data);
+            createPipelineChart(pipelineResponse.data);
+            chartsInitialized = true;
+        }, 100);
         
         hideLoading('dashboard-section');
     } catch (error) {
@@ -238,6 +257,7 @@ function createTechnologyChart(data) {
     
     if (technologyChart) {
         technologyChart.destroy();
+        technologyChart = null;
     }
     
     const colors = [
@@ -259,12 +279,19 @@ function createTechnologyChart(data) {
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            aspectRatio: 1,
+            layout: {
+                padding: 10
+            },
             plugins: {
                 legend: {
                     position: 'bottom',
                     labels: {
-                        padding: 20,
-                        usePointStyle: true
+                        padding: 15,
+                        usePointStyle: true,
+                        font: {
+                            size: 12
+                        }
                     }
                 },
                 tooltip: {
@@ -276,6 +303,9 @@ function createTechnologyChart(data) {
                         }
                     }
                 }
+            },
+            animation: {
+                duration: 1000
             }
         }
     });
@@ -287,6 +317,7 @@ function createPipelineChart(data) {
     
     if (pipelineChart) {
         pipelineChart.destroy();
+        pipelineChart = null;
     }
     
     pipelineChart = new Chart(ctx, {
@@ -310,19 +341,45 @@ function createPipelineChart(data) {
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            aspectRatio: 1.5,
+            layout: {
+                padding: {
+                    top: 10,
+                    right: 10,
+                    bottom: 10,
+                    left: 10
+                }
+            },
             scales: {
+                x: {
+                    ticks: {
+                        maxRotation: 45,
+                        font: {
+                            size: 11
+                        }
+                    }
+                },
                 y: {
                     beginAtZero: true,
                     ticks: {
                         callback: function(value) {
                             return formatCurrencyShort(value);
+                        },
+                        font: {
+                            size: 11
                         }
                     }
                 }
             },
             plugins: {
                 legend: {
-                    position: 'top'
+                    position: 'top',
+                    labels: {
+                        padding: 15,
+                        font: {
+                            size: 12
+                        }
+                    }
                 },
                 tooltip: {
                     callbacks: {
@@ -331,6 +388,9 @@ function createPipelineChart(data) {
                         }
                     }
                 }
+            },
+            animation: {
+                duration: 1000
             }
         }
     });
