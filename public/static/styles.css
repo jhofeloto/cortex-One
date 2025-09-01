@@ -1,0 +1,209 @@
+/* Cortex Energy Investment Management Styles */
+
+.nav-link {
+  transition: all 0.2s ease-in-out;
+}
+
+.nav-link:hover {
+  transform: translateY(-1px);
+}
+
+.card-hover {
+  transition: all 0.3s ease;
+}
+
+.card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+}
+
+.status-badge {
+  @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+}
+
+.status-pipeline {
+  @apply bg-yellow-100 text-yellow-800;
+}
+
+.status-development {
+  @apply bg-blue-100 text-blue-800;
+}
+
+.status-construction {
+  @apply bg-orange-100 text-orange-800;
+}
+
+.status-operational {
+  @apply bg-green-100 text-green-800;
+}
+
+.status-cancelled {
+  @apply bg-red-100 text-red-800;
+}
+
+.technology-solar {
+  @apply bg-yellow-500;
+}
+
+.technology-wind {
+  @apply bg-blue-500;
+}
+
+.technology-hydro {
+  @apply bg-cyan-500;
+}
+
+.technology-battery {
+  @apply bg-purple-500;
+}
+
+.technology-geothermal {
+  @apply bg-red-500;
+}
+
+.technology-biomass {
+  @apply bg-green-500;
+}
+
+.technology-hydrogen {
+  @apply bg-gray-500;
+}
+
+.technology-nuclear {
+  @apply bg-indigo-500;
+}
+
+.fade-in {
+  animation: fadeIn 0.5s ease-in;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.loading {
+  position: relative;
+}
+
+.loading::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  border: 2px solid #e5e7eb;
+  border-top-color: #1e40af;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Responsive table */
+@media (max-width: 768px) {
+  .responsive-table {
+    font-size: 0.875rem;
+  }
+  
+  .responsive-table th,
+  .responsive-table td {
+    padding: 0.5rem;
+  }
+}
+
+/* Chart containers */
+.chart-container {
+  position: relative;
+  height: 300px;
+  width: 100%;
+}
+
+/* Form styles */
+.form-input {
+  @apply block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500;
+}
+
+.form-select {
+  @apply block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500;
+}
+
+.btn-primary {
+  @apply inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500;
+}
+
+.btn-secondary {
+  @apply inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500;
+}
+
+/* Investment status badges */
+.investment-committed {
+  @apply bg-yellow-100 text-yellow-800;
+}
+
+.investment-deployed {
+  @apply bg-green-100 text-green-800;
+}
+
+.investment-exited {
+  @apply bg-blue-100 text-blue-800;
+}
+
+.investment-written-off {
+  @apply bg-red-100 text-red-800;
+}
+
+/* Stage badges */
+.stage-early {
+  @apply bg-gray-100 text-gray-800;
+}
+
+.stage-development {
+  @apply bg-blue-100 text-blue-800;
+}
+
+.stage-ready {
+  @apply bg-orange-100 text-orange-800;
+}
+
+.stage-construction {
+  @apply bg-purple-100 text-purple-800;
+}
+
+.stage-operational {
+  @apply bg-green-100 text-green-800;
+}
+
+.stage-exit {
+  @apply bg-indigo-100 text-indigo-800;
+}
