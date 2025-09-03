@@ -14,7 +14,7 @@
 ## URLs de Acceso
 - **Aplicación en Vivo**: https://3000-i0wvlncm0t7iq81r2mhq3-6532622b.e2b.dev
 - **API Dashboard**: https://3000-i0wvlncm0t7iq81r2mhq3-6532622b.e2b.dev/api/dashboard
-- **GitHub**: [Pendiente de configuración]
+- **GitHub Repository**: https://github.com/jhofeloto/cortex-One
 
 ## Arquitectura de Datos
 
@@ -166,8 +166,8 @@ Wrangler CLI
 ### Instalación Local
 ```bash
 # Clonar proyecto
-git clone [repository-url]
-cd cortex-energy-investment
+git clone https://github.com/jhofeloto/cortex-One.git
+cd cortex-One
 
 # Instalar dependencias
 npm install
@@ -179,6 +179,21 @@ npm run db:seed
 # Iniciar desarrollo
 npm run build
 npm run dev:d1
+```
+
+### Push a GitHub
+```bash
+# El proyecto ya está configurado con historial git completo
+# Para hacer push a GitHub:
+
+# 1. Asegurar remote configurado
+git remote add origin https://github.com/jhofeloto/cortex-One.git
+
+# 2. Push (requiere autenticación GitHub)
+git push -u origin main
+
+# Nota: Se requiere token de acceso personal de GitHub
+# Configurar en GitHub Settings > Developer settings > Personal access tokens
 ```
 
 ### Scripts Disponibles
