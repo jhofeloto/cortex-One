@@ -66,7 +66,7 @@ function updateActiveNavLink(activeLink) {
 
 function showSection(sectionName) {
     // Hide all sections
-    const sections = ['dashboard', 'projects', 'investments', 'portfolio'];
+    const sections = ['executive', 'dashboard', 'projects', 'investments', 'portfolio', 'sheets'];
     sections.forEach(section => {
         const element = document.getElementById(`${section}-section`);
         if (element) {
@@ -83,8 +83,16 @@ function showSection(sectionName) {
     
     currentSection = sectionName;
     
+    // Update navigation
+    updateNavigation(sectionName);
+    
     // Load section-specific data
     switch (sectionName) {
+        case 'executive':
+            if (typeof initializeExecutiveView === 'function') {
+                initializeExecutiveView();
+            }
+            break;
         case 'dashboard':
             loadDashboardData();
             break;
@@ -1874,3 +1882,70 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     };
 });
+
+// Generate Executive Report
+async function generateExecutiveReport() {
+    showNotification('Generando reporte ejecutivo...', 'info');
+    
+    try {
+        // Obtener datos para el reporte
+        const [heroKPIs, dealFunnel, topDeals, countryData] = await Promise.all([
+            axios.get('/api/executive/hero-kpis'),
+            axios.get('/api/executive/deal-funnel'), 
+            axios.get('/api/executive/top-deals-co2'),
+            axios.get('/api/financials/by-country')
+        ]);
+        
+        // Simular generación de PDF (en producción usarías jsPDF o similar)
+        const reportData = {
+            date: new Date().toLocaleDateString('es-ES'),
+            heroKPIs: heroKPIs.data,
+            dealFunnel: dealFunnel.data,
+            topDeals: topDeals.data.slice(0, 10),
+            countryData: countryData.data
+        };
+        
+        // Crear contenido del reporte
+        let reportHTML = `
+        <div style="font-family: Arial, sans-serif; padding: 20px;">
+            <h1 style="color: #1e40af;">Reporte Ejecutivo - Cortex Energy</h1>
+            <p><strong>Fecha:</strong> ${reportData.date}</p>
+            
+            <h2>KPIs Principales</h2>
+            <ul>
+                <li>Proyectos Totales: ${reportData.heroKPIs.total_projects}</li>
+                <li>MW Ajustados por Riesgo: ${(reportData.heroKPIs.risk_adj_mw || 0).toFixed(0)} MW</li>
+                <li>CAPEX Ajustado por Riesgo: $${((reportData.heroKPIs.risk_adj_capex || 0) / 1000000).toFixed(0)}M</li>
+                <li>CO₂ Ahorrado/Año: ${((reportData.heroKPIs.risk_adj_co2_yr || 0) / 1000000).toFixed(1)}M tCO₂</li>
+            </ul>
+            
+            <h2>Top 5 Proyectos por CO₂</h2>
+            <ol>
+        `;
+        
+        reportData.topDeals.slice(0, 5).forEach(deal => {
+            reportHTML += `<li>${deal.project_name} - ${(deal.co2_savings_25y / 1000000).toFixed(1)}M tCO₂ (${deal.country})</li>`;
+        });
+        
+        reportHTML += '</ol></div>';
+        
+        // Abrir en nueva ventana para imprimir/descargar
+        const reportWindow = window.open('', '_blank');
+        reportWindow.document.write(reportHTML);
+        reportWindow.document.title = `Reporte Ejecutivo Cortex Energy - ${reportData.date}`;
+        
+        // Autoprint después de cargar
+        setTimeout(() => {
+            reportWindow.print();
+        }, 500);
+        
+        showSuccess('Reporte ejecutivo generado. Se abrió en nueva ventana.');
+        
+    } catch (error) {
+        console.error('Error generating executive report:', error);
+        showError('Error generando reporte ejecutivo: ' + error.message);
+    }
+}
+
+// Make function globally available
+window.generateExecutiveReport = generateExecutiveReport;

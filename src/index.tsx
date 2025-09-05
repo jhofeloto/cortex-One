@@ -965,7 +965,10 @@ app.get('/', (c) => {
                             <h1 class="text-xl font-bold text-gray-900">Cortex Energy</h1>
                         </div>
                         <div class="hidden sm:ml-6 sm:flex sm:space-x-8">
-                            <a href="#dashboard" class="nav-link border-cortex-blue text-gray-900 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
+                            <a href="#executive" class="nav-link border-cortex-blue text-gray-900 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
+                                <i class="fas fa-crown mr-2"></i>Executive
+                            </a>
+                            <a href="#dashboard" class="nav-link border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
                                 <i class="fas fa-tachometer-alt mr-2"></i>Dashboard
                             </a>
                             <a href="#projects" class="nav-link border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
@@ -1060,6 +1063,148 @@ app.get('/', (c) => {
 
         <!-- Main Content -->
         <main class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+            <!-- Executive/GP View Section -->
+            <div id="executive-section" class="space-y-6 hidden">
+                <!-- Hero KPIs Band -->
+                <div class="bg-gradient-to-r from-cortex-blue to-blue-600 rounded-lg shadow-lg p-6 text-white">
+                    <div class="flex items-center justify-between mb-4">
+                        <h1 class="text-2xl font-bold">
+                            <i class="fas fa-crown mr-3"></i>
+                            Executive View - GP Dashboard
+                        </h1>
+                        <button id="refresh-executive-btn" onclick="refreshExecutiveView()" 
+                                class="bg-white bg-opacity-20 hover:bg-opacity-30 px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                            <i class="fas fa-sync mr-2"></i>Actualizar
+                        </button>
+                    </div>
+                    
+                    <!-- Hero KPIs in Single Band -->
+                    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                        <div class="text-center">
+                            <div class="text-2xl font-bold" id="hero-projects">-</div>
+                            <div class="text-sm opacity-90">Proyectos</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="text-2xl font-bold" id="hero-risk-adj-mw">-</div>
+                            <div class="text-sm opacity-90">Risk-Adj MW</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="text-2xl font-bold" id="hero-risk-adj-capex">-</div>
+                            <div class="text-sm opacity-90">Risk-Adj CAPEX</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="text-2xl font-bold" id="hero-risk-adj-co2">-</div>
+                            <div class="text-sm opacity-90">Risk-Adj CO₂/yr</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="text-2xl font-bold" id="hero-rtb-90d">-</div>
+                            <div class="text-sm opacity-90">RTB (próx. 90d)</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="text-2xl font-bold" id="hero-pipeline-pct">-</div>
+                            <div class="text-sm opacity-90">% Pipeline por Fase</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Main Executive Dashboard Grid -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Deal Funnel -->
+                    <div class="bg-white shadow rounded-lg p-6">
+                        <h3 class="text-lg font-semibold text-gray-900 mb-4">
+                            <i class="fas fa-funnel-dollar mr-2 text-cortex-blue"></i>
+                            Deal Funnel
+                        </h3>
+                        <div style="height: 300px;">
+                            <canvas id="dealFunnelChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Country Distribution -->
+                    <div class="bg-white shadow rounded-lg p-6">
+                        <h3 class="text-lg font-semibold text-gray-900 mb-4">
+                            <i class="fas fa-globe mr-2 text-cortex-blue"></i>
+                            Mapa por País (CAPEX)
+                        </h3>
+                        <div style="height: 300px;">
+                            <canvas id="countryMapChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- CAPEX vs Budget -->
+                    <div class="bg-white shadow rounded-lg p-6">
+                        <h3 class="text-lg font-semibold text-gray-900 mb-4">
+                            <i class="fas fa-chart-line mr-2 text-cortex-blue"></i>
+                            CAPEX vs Presupuesto
+                        </h3>
+                        <div style="height: 300px;">
+                            <canvas id="capexBudgetChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Top 10 Deals by CO₂ -->
+                <div class="bg-white shadow rounded-lg">
+                    <div class="px-6 py-4 border-b border-gray-200">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-lg font-semibold text-gray-900">
+                                <i class="fas fa-trophy mr-2 text-cortex-blue"></i>
+                                Top 10 Deals por tCO₂ a 25 años
+                            </h3>
+                            <div class="text-sm text-gray-500">
+                                Click "Abrir Data Room" para acceder a documentos
+                            </div>
+                        </div>
+                    </div>
+                    <div class="p-6">
+                        <div id="top-deals-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+                            <!-- Top deals will be loaded here -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Actions Executive -->
+                <div class="bg-white shadow rounded-lg p-6">
+                    <h3 class="text-lg font-semibold text-gray-900 mb-4">
+                        <i class="fas fa-bolt mr-2 text-cortex-blue"></i>
+                        Acciones Rápidas
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <button onclick="showSection('projects')" class="flex items-center p-4 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors text-left">
+                            <i class="fas fa-solar-panel text-cortex-blue text-2xl mr-4"></i>
+                            <div>
+                                <div class="font-semibold text-gray-900">Pipeline Deep Dive</div>
+                                <div class="text-sm text-gray-500">Ver tabla maestra</div>
+                            </div>
+                        </button>
+                        
+                        <button onclick="showSection('portfolio')" class="flex items-center p-4 bg-green-50 hover:bg-green-100 rounded-lg transition-colors text-left">
+                            <i class="fas fa-chart-area text-cortex-green text-2xl mr-4"></i>
+                            <div>
+                                <div class="font-semibold text-gray-900">Performance</div>
+                                <div class="text-sm text-gray-500">Análisis histórico</div>
+                            </div>
+                        </button>
+                        
+                        <button onclick="showSection('sheets')" class="flex items-center p-4 bg-orange-50 hover:bg-orange-100 rounded-lg transition-colors text-left">
+                            <i class="fas fa-folder-open text-cortex-orange text-2xl mr-4"></i>
+                            <div>
+                                <div class="font-semibold text-gray-900">Data Room</div>
+                                <div class="text-sm text-gray-500">Documentos y permisos</div>
+                            </div>
+                        </button>
+                        
+                        <button onclick="generateExecutiveReport()" class="flex items-center p-4 bg-purple-50 hover:bg-purple-100 rounded-lg transition-colors text-left">
+                            <i class="fas fa-file-pdf text-purple-600 text-2xl mr-4"></i>
+                            <div>
+                                <div class="font-semibold text-gray-900">Reporte GP</div>
+                                <div class="text-sm text-gray-500">Exportar PDF</div>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
             <!-- Dashboard Section -->
             <div id="dashboard-section" class="space-y-6">
                 <!-- Summary Cards -->
@@ -2117,10 +2262,374 @@ app.get('/', (c) => {
 
         <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
         <script src="https://accounts.google.com/gsi/client" async defer></script>
+        <script src="/static/executive-view.js"></script>
         <script src="/static/app.js"></script>
     </body>
     </html>
   `)
 })
+
+// Multi-Sheet Sync Endpoints
+app.post('/api/multi-sheets/sync', async (c) => {
+  try {
+    const { env } = c;
+    const body = await c.req.json();
+    const { spreadsheetId = '1hcUoJDCGpJ2KTQV3E-GRJpDy36lcwdTQ58aczuQnsbw' } = body;
+
+    // Import the multi-sheet service
+    const { MultiSheetSyncService } = await import('./services/multi-sheet-sync-service.js');
+    const service = new MultiSheetSyncService();
+    
+    const result = await service.syncAllSheets(spreadsheetId, env.DB);
+    
+    return c.json({
+      success: true,
+      message: 'Multi-sheet sync completed',
+      results: result
+    });
+  } catch (error) {
+    console.error('Multi-sheet sync error:', error);
+    return c.json({ 
+      success: false,
+      error: 'Multi-sheet sync failed',
+      details: error.message 
+    }, 500);
+  }
+});
+
+// Executive Dashboard - Hero KPIs
+app.get('/api/executive/hero-kpis', async (c) => {
+  try {
+    const { env } = c;
+
+    const heroKPIs = await env.DB.prepare(`
+      SELECT 
+        COUNT(*) as total_projects,
+        SUM(risk_adjusted_mw) as risk_adj_mw,
+        SUM(f.risk_adjusted_capex) as risk_adj_capex,
+        SUM(f.co2_savings_25y) as risk_adj_co2_yr,
+        COUNT(CASE WHEN p.rtb_days_from_today <= 90 THEN 1 END) as rtb_next_90_days,
+        ROUND(AVG(CASE 
+          WHEN p.status_en = 'Pipeline' THEN 20
+          WHEN p.status_en = 'Development' THEN 40  
+          WHEN p.status_en = 'RTB' THEN 70
+          WHEN p.status_en = 'Construction' THEN 85
+          WHEN p.status_en = 'Operational' THEN 100
+        END), 1) as avg_pipeline_percentage
+      FROM projects_pipeline_extended p
+      LEFT JOIN financials_data f ON p.project_id = f.project_id
+    `).first();
+
+    return c.json(heroKPIs || {});
+  } catch (error) {
+    console.error('Hero KPIs error:', error);
+    return c.json({ error: 'Failed to fetch hero KPIs' }, 500);
+  }
+});
+
+// Deal Funnel
+app.get('/api/executive/deal-funnel', async (c) => {
+  try {
+    const { env } = c;
+
+    const dealFunnel = await env.DB.prepare(`
+      SELECT * FROM deal_funnel_view
+    `).all();
+
+    return c.json(dealFunnel.results || []);
+  } catch (error) {
+    console.error('Deal Funnel error:', error);
+    return c.json({ error: 'Failed to fetch deal funnel' }, 500);
+  }
+});
+
+// Top 10 Deals by CO₂
+app.get('/api/executive/top-deals-co2', async (c) => {
+  try {
+    const { env } = c;
+
+    const topDeals = await env.DB.prepare(`
+      SELECT * FROM top_deals_co2_view
+    `).all();
+
+    return c.json(topDeals.results || []);
+  } catch (error) {
+    console.error('Top Deals CO2 error:', error);
+    return c.json({ error: 'Failed to fetch top deals' }, 500);
+  }
+});
+
+// Pipeline Deep Dive Table
+app.get('/api/pipeline/deep-dive', async (c) => {
+  try {
+    const { env } = c;
+    const { limit = 50, offset = 0, country, technology, status } = c.req.query();
+
+    let query = `
+      SELECT 
+        p.project_id,
+        p.project_name,
+        p.technology,
+        p.country,
+        p.mw_capacity,
+        f.capex_usd,
+        f.capex_per_mw,
+        f.capex_per_tco2,
+        p.status_en,
+        m.rtb_min_date,
+        m.rtb_max_date,
+        p.rtb_days_from_today,
+        p.rtb_status_color,
+        p.scale_per_project,
+        p.risk_category
+      FROM projects_pipeline_extended p
+      LEFT JOIN financials_data f ON p.project_id = f.project_id
+      LEFT JOIN key_milestones m ON p.project_id = m.project_id AND m.milestone_type = 'RTB'
+      WHERE 1=1
+    `;
+    
+    const params = [];
+    
+    if (country) {
+      query += ' AND p.country = ?';
+      params.push(country);
+    }
+    
+    if (technology) {
+      query += ' AND p.technology = ?';
+      params.push(technology);
+    }
+    
+    if (status) {
+      query += ' AND p.status_en = ?';
+      params.push(status);
+    }
+    
+    query += ' ORDER BY f.co2_savings_25y DESC LIMIT ? OFFSET ?';
+    params.push(parseInt(limit), parseInt(offset));
+
+    const result = await env.DB.prepare(query).bind(...params).all();
+    return c.json(result.results || []);
+  } catch (error) {
+    console.error('Pipeline Deep Dive error:', error);
+    return c.json({ error: 'Failed to fetch pipeline data' }, 500);
+  }
+});
+
+// Milestones & RTB Gantt Data
+app.get('/api/milestones/gantt', async (c) => {
+  try {
+    const { env } = c;
+
+    const ganttData = await env.DB.prepare(`
+      SELECT 
+        p.project_id,
+        p.project_name,
+        m.milestone_type,
+        m.milestone_name,
+        m.target_date,
+        m.rtb_min_date,
+        m.rtb_max_date,
+        m.status,
+        m.risk_level,
+        p.rtb_days_from_today,
+        p.rtb_status_color
+      FROM projects_pipeline_extended p
+      LEFT JOIN key_milestones m ON p.project_id = m.project_id
+      WHERE m.milestone_type IN ('RTB', 'Financial_Close', 'COD', 'Permits')
+      ORDER BY m.target_date ASC
+    `).all();
+
+    return c.json(ganttData.results || []);
+  } catch (error) {
+    console.error('Gantt data error:', error);
+    return c.json({ error: 'Failed to fetch gantt data' }, 500);
+  }
+});
+
+// Milestone Heatmap
+app.get('/api/milestones/heatmap', async (c) => {
+  try {
+    const { env } = c;
+
+    const heatmapData = await env.DB.prepare(`
+      SELECT 
+        strftime('%Y-%m', target_date) as month,
+        COUNT(*) as milestone_count,
+        milestone_type
+      FROM key_milestones 
+      WHERE target_date IS NOT NULL 
+        AND target_date >= date('now', '-12 months')
+        AND target_date <= date('now', '+24 months')
+      GROUP BY strftime('%Y-%m', target_date), milestone_type
+      ORDER BY month ASC
+    `).all();
+
+    return c.json(heatmapData.results || []);
+  } catch (error) {
+    console.error('Heatmap data error:', error);
+    return c.json({ error: 'Failed to fetch heatmap data' }, 500);
+  }
+});
+
+// Financial Analytics
+app.get('/api/financials/by-country', async (c) => {
+  try {
+    const { env } = c;
+
+    const countryData = await env.DB.prepare(`
+      SELECT 
+        p.country,
+        COUNT(*) as project_count,
+        SUM(f.capex_usd) as total_capex,
+        AVG(f.capex_per_mw) as avg_capex_per_mw,
+        AVG(f.capex_per_tco2) as avg_capex_per_tco2,
+        SUM(f.co2_savings_25y) as total_co2_savings
+      FROM projects_pipeline_extended p
+      LEFT JOIN financials_data f ON p.project_id = f.project_id
+      WHERE f.capex_usd IS NOT NULL
+      GROUP BY p.country
+      ORDER BY total_capex DESC
+    `).all();
+
+    return c.json(countryData.results || []);
+  } catch (error) {
+    console.error('Country financials error:', error);
+    return c.json({ error: 'Failed to fetch country financials' }, 500);
+  }
+});
+
+// Cost Curve Data
+app.get('/api/financials/cost-curve', async (c) => {
+  try {
+    const { env } = c;
+
+    const costCurve = await env.DB.prepare(`
+      SELECT 
+        p.project_id,
+        p.project_name,
+        f.capex_per_tco2,
+        f.co2_savings_25y,
+        SUM(f.co2_savings_25y) OVER (
+          ORDER BY f.capex_per_tco2 ASC 
+          ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        ) as cumulative_co2
+      FROM projects_pipeline_extended p
+      LEFT JOIN financials_data f ON p.project_id = f.project_id
+      WHERE f.capex_per_tco2 IS NOT NULL 
+        AND f.co2_savings_25y IS NOT NULL
+      ORDER BY f.capex_per_tco2 ASC
+    `).all();
+
+    return c.json(costCurve.results || []);
+  } catch (error) {
+    console.error('Cost curve error:', error);
+    return c.json({ error: 'Failed to fetch cost curve' }, 500);
+  }
+});
+
+// Document Registry / Data Room
+app.get('/api/documents/registry', async (c) => {
+  try {
+    const { env } = c;
+    const { project_id, category, status } = c.req.query();
+
+    let query = `
+      SELECT 
+        d.*,
+        p.project_name
+      FROM document_registry d
+      LEFT JOIN projects_pipeline_extended p ON d.project_id = p.project_id
+      WHERE 1=1
+    `;
+    
+    const params = [];
+    
+    if (project_id) {
+      query += ' AND d.project_id = ?';
+      params.push(project_id);
+    }
+    
+    if (category) {
+      query += ' AND d.document_category = ?';
+      params.push(category);
+    }
+    
+    if (status) {
+      query += ' AND d.document_status = ?';
+      params.push(status);
+    }
+    
+    query += ' ORDER BY d.created_at DESC';
+
+    const result = await env.DB.prepare(query).bind(...params).all();
+    return c.json(result.results || []);
+  } catch (error) {
+    console.error('Document registry error:', error);
+    return c.json({ error: 'Failed to fetch documents' }, 500);
+  }
+});
+
+// Document Categories for Filters
+app.get('/api/documents/categories', async (c) => {
+  try {
+    const { env } = c;
+
+    const categories = await env.DB.prepare(`
+      SELECT DISTINCT document_category as category, COUNT(*) as count
+      FROM document_registry
+      GROUP BY document_category
+      ORDER BY count DESC
+    `).all();
+
+    return c.json(categories.results || []);
+  } catch (error) {
+    console.error('Document categories error:', error);
+    return c.json({ error: 'Failed to fetch document categories' }, 500);
+  }
+});
+
+// Executive Dashboard Unified View
+app.get('/api/executive/dashboard', async (c) => {
+  try {
+    const { env } = c;
+
+    const executiveDashboard = await env.DB.prepare(`
+      SELECT * FROM executive_dashboard_view
+      LIMIT 10
+    `).all();
+
+    return c.json(executiveDashboard.results || []);
+  } catch (error) {
+    console.error('Executive dashboard error:', error);
+    return c.json({ error: 'Failed to fetch executive dashboard' }, 500);
+  }
+});
+
+// Generate Synthetic Data for Demo
+app.post('/api/generate-synthetic-data', async (c) => {
+  try {
+    const { env } = c;
+
+    // Import the synthetic data generator
+    const { SyntheticDataGenerator } = await import('./services/synthetic-data-generator.js');
+    const generator = new SyntheticDataGenerator();
+    
+    const result = await generator.generateAllSyntheticData(env.DB);
+    
+    return c.json({
+      success: true,
+      message: 'Synthetic data generated successfully',
+      results: result
+    });
+  } catch (error) {
+    console.error('Synthetic data generation error:', error);
+    return c.json({ 
+      success: false,
+      error: 'Synthetic data generation failed',
+      details: error.message 
+    }, 500);
+  }
+});
 
 export default app
