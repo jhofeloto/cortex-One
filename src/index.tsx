@@ -372,28 +372,6 @@ app.get('/api/sheets/sync', async (c) => {
   }
 });
 
-app.post('/api/sheets/configure', async (c) => {
-  try {
-    const { env } = c;
-    const config = await c.req.json();
-    
-    // Store Google Sheets configuration
-    // This would store the spreadsheet ID and other config
-    return c.json({
-      status: 'success',
-      message: 'Google Sheets configuration saved',
-      config: {
-        spreadsheet_id: config.spreadsheet_id,
-        sync_enabled: config.sync_enabled || false,
-        sync_interval: config.sync_interval || 15,
-        last_configured: new Date().toISOString()
-      }
-    });
-  } catch (error) {
-    console.error('Sheets configure API error:', error);
-    return c.json({ error: 'Failed to configure Google Sheets' }, 500);
-  }
-});
 
 app.get('/api/sheets/template', async (c) => {
   try {
@@ -516,6 +494,254 @@ app.get('/api/analytics/investment-pipeline', async (c) => {
   } catch (error) {
     console.error('Investment pipeline API error:', error);
     return c.json({ error: 'Failed to fetch investment pipeline' }, 500);
+  }
+});
+
+// ===== GOOGLE SHEETS INTEGRATION ENDPOINTS =====
+
+// Configure Google Sheets connection
+app.post('/api/sheets/configure', async (c) => {
+  try {
+    const { env } = c;
+    const body = await c.req.json();
+    const { 
+      sheetId, 
+      apiKey, 
+      sheetName = 'Projects_Pipeline', 
+      syncEnabled = true, 
+      syncInterval = 15 
+    } = body;
+
+    // Validate required fields
+    if (!sheetId || !apiKey || sheetId.trim() === '' || apiKey.trim() === '') {
+      return c.json({ error: 'Sheet ID and API Key are required and cannot be empty' }, 400);
+    }
+
+    // Ensure values are properly typed
+    const cleanSheetId = sheetId.trim();
+    const cleanApiKey = apiKey.trim();
+    const cleanSheetName = (sheetName || 'Projects_Pipeline').trim();
+    const enableSync = Boolean(syncEnabled);
+    const intervalMinutes = parseInt(syncInterval) || 15;
+
+    // Test connection first
+    const testUrl = `https://sheets.googleapis.com/v4/spreadsheets/${cleanSheetId}/values/${cleanSheetName}!A1:B1?key=${cleanApiKey}`;
+    const testResponse = await fetch(testUrl);
+    
+    if (!testResponse.ok) {
+      return c.json({ 
+        error: 'Failed to connect to Google Sheets',
+        details: `${testResponse.status} - ${testResponse.statusText}`
+      }, 400);
+    }
+
+    // Check if configuration already exists
+    const existingConfig = await env.DB.prepare(`
+      SELECT id FROM sheets_config ORDER BY created_at DESC LIMIT 1
+    `).first();
+
+    let result;
+    if (existingConfig) {
+      // Update existing configuration
+      result = await env.DB.prepare(`
+        UPDATE sheets_config 
+        SET sheet_id = ?, api_key = ?, sheet_name = ?, sync_enabled = ?, sync_interval_minutes = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+      `).bind(cleanSheetId, cleanApiKey, cleanSheetName, enableSync ? 1 : 0, intervalMinutes, existingConfig.id).run();
+    } else {
+      // Insert new configuration
+      result = await env.DB.prepare(`
+        INSERT INTO sheets_config (sheet_id, api_key, sheet_name, sync_enabled, sync_interval_minutes)
+        VALUES (?, ?, ?, ?, ?)
+      `).bind(cleanSheetId, cleanApiKey, cleanSheetName, enableSync ? 1 : 0, intervalMinutes).run();
+    }
+
+    return c.json({ 
+      success: true, 
+      message: 'Configuration saved successfully',
+      configId: result.meta.last_row_id
+    });
+  } catch (error) {
+    console.error('Configure sheets error:', error);
+    return c.json({ error: 'Failed to save configuration' }, 500);
+  }
+});
+
+// Get Google Sheets configuration
+app.get('/api/sheets/config', async (c) => {
+  try {
+    const { env } = c;
+    const config = await env.DB.prepare(`
+      SELECT id, sheet_id, sheet_name, sync_enabled, sync_interval_minutes, 
+             last_sync, last_sync_status, created_at
+      FROM sheets_config 
+      ORDER BY created_at DESC 
+      LIMIT 1
+    `).first();
+
+    if (!config) {
+      return c.json({ configured: false });
+    }
+
+    return c.json({
+      configured: true,
+      ...config,
+      apiKey: '***hidden***' // Don't expose API key
+    });
+  } catch (error) {
+    console.error('Get sheets config error:', error);
+    return c.json({ error: 'Failed to get configuration' }, 500);
+  }
+});
+
+// Test Google Sheets connection
+app.post('/api/sheets/test', async (c) => {
+  try {
+    const body = await c.req.json();
+    const { sheetId, apiKey, sheetName = 'Projects_Pipeline' } = body;
+
+    if (!sheetId || !apiKey) {
+      return c.json({ error: 'Sheet ID and API Key are required' }, 400);
+    }
+
+    // Import the service dynamically
+    const { ProjectsPipelineService } = await import('./services/projects-pipeline-service.js');
+    const service = new ProjectsPipelineService(apiKey, sheetId);
+    
+    const result = await service.testConnection(sheetName);
+    return c.json(result);
+  } catch (error) {
+    console.error('Test connection error:', error);
+    return c.json({ 
+      success: false, 
+      message: `Connection test failed: ${error.message}` 
+    });
+  }
+});
+
+// Sync from Google Sheets
+app.post('/api/sheets/sync', async (c) => {
+  try {
+    const { env } = c;
+    
+    // Get current configuration
+    const config = await env.DB.prepare(`
+      SELECT * FROM sheets_config 
+      ORDER BY created_at DESC 
+      LIMIT 1
+    `).first();
+
+    if (!config || !config.sync_enabled) {
+      return c.json({ error: 'Google Sheets not configured or sync disabled' }, 400);
+    }
+
+    // Import the service dynamically
+    const { ProjectsPipelineService } = await import('./services/projects-pipeline-service.js');
+    const service = new ProjectsPipelineService(config.api_key, config.sheet_id);
+    
+    // Perform sync
+    const syncResult = await service.syncToDatabase(env.DB, config.sheet_name);
+    
+    // Update last sync status
+    await env.DB.prepare(`
+      UPDATE sheets_config 
+      SET last_sync = CURRENT_TIMESTAMP,
+          last_sync_status = ?
+      WHERE id = ?
+    `).bind(JSON.stringify(syncResult), config.id).run();
+
+    return c.json({
+      success: true,
+      message: 'Sync completed successfully',
+      results: syncResult
+    });
+  } catch (error) {
+    console.error('Sync error:', error);
+    
+    // Try to update sync status with error
+    try {
+      const config = await c.env.DB.prepare(`SELECT id FROM sheets_config ORDER BY created_at DESC LIMIT 1`).first();
+      if (config) {
+        await c.env.DB.prepare(`
+          UPDATE sheets_config 
+          SET last_sync = CURRENT_TIMESTAMP,
+              last_sync_status = ?
+          WHERE id = ?
+        `).bind(JSON.stringify({ error: error.message }), config.id).run();
+      }
+    } catch (updateError) {
+      console.error('Failed to update sync status:', updateError);
+    }
+
+    return c.json({ 
+      success: false,
+      error: 'Sync failed',
+      details: error.message 
+    }, 500);
+  }
+});
+
+// Get Projects Pipeline data
+app.get('/api/projects-pipeline', async (c) => {
+  try {
+    const { env } = c;
+    const { limit = 50, offset = 0, search } = c.req.query();
+
+    let query = `
+      SELECT * FROM projects_pipeline 
+      ORDER BY last_synced DESC
+    `;
+    let params = [];
+
+    if (search) {
+      query = `
+        SELECT * FROM projects_pipeline 
+        WHERE parsed_data LIKE ?
+        ORDER BY last_synced DESC
+      `;
+      params.push(`%${search}%`);
+    }
+
+    query += ` LIMIT ? OFFSET ?`;
+    params.push(parseInt(limit), parseInt(offset));
+
+    const result = await env.DB.prepare(query).bind(...params).all();
+    
+    // Parse the JSON data for easier frontend consumption
+    const formattedResults = result.results.map(row => ({
+      ...row,
+      parsed_data: JSON.parse(row.parsed_data || '{}'),
+      raw_data: JSON.parse(row.raw_data || '[]')
+    }));
+
+    return c.json(formattedResults);
+  } catch (error) {
+    console.error('Get projects pipeline error:', error);
+    return c.json({ error: 'Failed to fetch projects pipeline data' }, 500);
+  }
+});
+
+// Get sync history
+app.get('/api/sheets/history', async (c) => {
+  try {
+    const { env } = c;
+    const history = await env.DB.prepare(`
+      SELECT id, sheet_name, last_sync, last_sync_status, sync_enabled
+      FROM sheets_config 
+      WHERE last_sync IS NOT NULL
+      ORDER BY last_sync DESC
+      LIMIT 10
+    `).all();
+
+    const formattedHistory = history.results.map(record => ({
+      ...record,
+      last_sync_status: record.last_sync_status ? JSON.parse(record.last_sync_status) : null
+    }));
+
+    return c.json(formattedHistory);
+  } catch (error) {
+    console.error('Get sync history error:', error);
+    return c.json({ error: 'Failed to fetch sync history' }, 500);
   }
 });
 
@@ -1108,59 +1334,25 @@ app.get('/', (c) => {
                                 <i class="fas fa-list mr-2"></i>Hojas Disponibles
                             </h3>
                             <div id="available-sheets" class="space-y-3">
-                                <div class="flex items-center justify-between p-3 border rounded-lg">
+                                <div class="flex items-center justify-between p-3 border-2 border-cortex-blue bg-blue-50 rounded-lg">
                                     <div class="flex items-center">
-                                        <i class="fas fa-building text-blue-500 mr-3"></i>
+                                        <i class="fas fa-table text-cortex-blue mr-3"></i>
                                         <div>
-                                            <div class="font-medium">Companies</div>
-                                            <div class="text-sm text-gray-500">Desarrolladores y contratistas</div>
+                                            <div class="font-medium text-cortex-blue">Projects_Pipeline</div>
+                                            <div class="text-sm text-blue-600">Tu hoja principal de proyectos</div>
                                         </div>
                                     </div>
-                                    <span class="text-sm text-gray-400">Última sync: --</span>
+                                    <span id="pipeline-last-sync" class="text-sm text-blue-600 font-medium">Configurar</span>
                                 </div>
                                 
-                                <div class="flex items-center justify-between p-3 border rounded-lg">
+                                <div class="p-3 border border-dashed border-gray-300 rounded-lg bg-gray-50">
                                     <div class="flex items-center">
-                                        <i class="fas fa-solar-panel text-yellow-500 mr-3"></i>
+                                        <i class="fas fa-plus text-gray-400 mr-3"></i>
                                         <div>
-                                            <div class="font-medium">Projects</div>
-                                            <div class="text-sm text-gray-500">Proyectos de energía</div>
+                                            <div class="font-medium text-gray-400">Hojas Futuras</div>
+                                            <div class="text-sm text-gray-400">Configurar múltiples hojas si necesario</div>
                                         </div>
                                     </div>
-                                    <span class="text-sm text-gray-400">Última sync: --</span>
-                                </div>
-                                
-                                <div class="flex items-center justify-between p-3 border rounded-lg">
-                                    <div class="flex items-center">
-                                        <i class="fas fa-hand-holding-usd text-green-500 mr-3"></i>
-                                        <div>
-                                            <div class="font-medium">Investments</div>
-                                            <div class="text-sm text-gray-500">Inversiones y participaciones</div>
-                                        </div>
-                                    </div>
-                                    <span class="text-sm text-gray-400">Última sync: --</span>
-                                </div>
-                                
-                                <div class="flex items-center justify-between p-3 border rounded-lg">
-                                    <div class="flex items-center">
-                                        <i class="fas fa-chart-line text-purple-500 mr-3"></i>
-                                        <div>
-                                            <div class="font-medium">Financial Metrics</div>
-                                            <div class="text-sm text-gray-500">Métricas financieras</div>
-                                        </div>
-                                    </div>
-                                    <span class="text-sm text-gray-400">Última sync: --</span>
-                                </div>
-                                
-                                <div class="flex items-center justify-between p-3 border rounded-lg">
-                                    <div class="flex items-center">
-                                        <i class="fas fa-briefcase text-indigo-500 mr-3"></i>
-                                        <div>
-                                            <div class="font-medium">Portfolio Performance</div>
-                                            <div class="text-sm text-gray-500">Performance del portfolio</div>
-                                        </div>
-                                    </div>
-                                    <span class="text-sm text-gray-400">Última sync: --</span>
                                 </div>
                             </div>
                         </div>
@@ -1213,6 +1405,92 @@ app.get('/', (c) => {
                                         <div class="text-yellow-700">La sincronización sobrescribirá los datos locales con los datos de Google Sheets.</div>
                                     </div>
                                 </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Projects Pipeline Data -->
+                <div class="bg-white shadow overflow-hidden sm:rounded-lg">
+                    <div class="px-4 py-5 sm:px-6">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h3 class="text-lg leading-6 font-medium text-gray-900">
+                                    <i class="fas fa-database mr-2"></i>Datos Sincronizados - Projects_Pipeline
+                                </h3>
+                                <p class="mt-1 max-w-2xl text-sm text-gray-500">
+                                    Datos importados desde tu hoja de Google Sheets
+                                </p>
+                            </div>
+                            <div class="flex items-center space-x-3">
+                                <span id="pipeline-count" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                    0 registros
+                                </span>
+                                <button id="refresh-pipeline-btn" type="button" class="inline-flex items-center px-3 py-2 border border-gray-300 shadow-sm text-sm leading-4 font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none">
+                                    <i class="fas fa-refresh mr-1"></i>Actualizar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Search and Filter -->
+                    <div class="px-4 py-3 border-t border-gray-200 bg-gray-50">
+                        <div class="flex items-center space-x-4">
+                            <div class="flex-1">
+                                <input id="pipeline-search" type="text" placeholder="Buscar en Projects Pipeline..." 
+                                       class="block w-full border-gray-300 rounded-md shadow-sm focus:ring-cortex-blue focus:border-cortex-blue sm:text-sm">
+                            </div>
+                            <button id="search-pipeline-btn" type="button" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-cortex-blue hover:bg-blue-700 focus:outline-none">
+                                <i class="fas fa-search mr-2"></i>Buscar
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Data Table -->
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Row ID</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Datos Procesados</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Última Sincronización</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="pipeline-data-table" class="bg-white divide-y divide-gray-200">
+                                <tr>
+                                    <td colspan="4" class="px-6 py-4 text-center text-sm text-gray-500">
+                                        No hay datos sincronizados. Configure Google Sheets y ejecute la primera sincronización.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- Pagination -->
+                    <div class="bg-white px-4 py-3 flex items-center justify-between border-t border-gray-200 sm:px-6">
+                        <div class="flex-1 flex justify-between sm:hidden">
+                            <button id="prev-page-mobile" class="relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50">Anterior</button>
+                            <button id="next-page-mobile" class="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50">Siguiente</button>
+                        </div>
+                        <div class="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
+                            <div>
+                                <p class="text-sm text-gray-700">
+                                    Mostrando <span id="showing-from" class="font-medium">0</span> a <span id="showing-to" class="font-medium">0</span> de <span id="total-records" class="font-medium">0</span> resultados
+                                </p>
+                            </div>
+                            <div>
+                                <nav class="relative z-0 inline-flex rounded-md shadow-sm -space-x-px" aria-label="Pagination">
+                                    <button id="prev-page" class="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50">
+                                        <span class="sr-only">Previous</span>
+                                        <i class="fas fa-chevron-left"></i>
+                                    </button>
+                                    <span id="page-info" class="relative inline-flex items-center px-4 py-2 border border-gray-300 bg-white text-sm font-medium text-gray-700">Página 1</span>
+                                    <button id="next-page" class="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50">
+                                        <span class="sr-only">Next</span>
+                                        <i class="fas fa-chevron-right"></i>
+                                    </button>
+                                </nav>
                             </div>
                         </div>
                     </div>
@@ -1509,7 +1787,10 @@ app.get('/', (c) => {
             <div class="relative top-20 mx-auto p-5 border w-11/12 md:w-3/4 lg:w-1/2 shadow-lg rounded-md bg-white">
                 <div class="mt-3">
                     <div class="flex items-center justify-between mb-4">
-                        <h3 class="text-lg font-medium text-gray-900">Configurar Google Sheets</h3>
+                        <div>
+                            <h3 class="text-lg font-medium text-gray-900">Configurar Google Sheets - Projects_Pipeline</h3>
+                            <p class="text-sm text-gray-500 mt-1">Conectar tu hoja específica de proyectos</p>
+                        </div>
                         <button class="close-modal text-gray-400 hover:text-gray-600">
                             <i class="fas fa-times text-xl"></i>
                         </button>
@@ -1532,6 +1813,14 @@ app.get('/', (c) => {
                                    placeholder="AIza...">
                             <p class="mt-1 text-sm text-gray-500">
                                 Crea una API Key en Google Cloud Console con acceso a Google Sheets API
+                            </p>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Nombre de la Hoja *</label>
+                            <input type="text" name="sheet_name" value="Projects_Pipeline" required class="mt-1 form-input">
+                            <p class="mt-1 text-sm text-gray-500">
+                                El nombre exacto de la pestaña en tu Google Sheet (case-sensitive)
                             </p>
                         </div>
                         

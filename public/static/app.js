@@ -1273,7 +1273,7 @@ function setupSheetsConfigForm() {
     // Sync now button
     const syncBtn = document.getElementById('sync-sheets-btn');
     if (syncBtn) {
-        syncBtn.addEventListener('click', syncSheetsNow);
+        syncBtn.addEventListener('click', syncProjectsPipeline);
     }
     
     // Test connection button
@@ -1381,31 +1381,13 @@ async function testSheetsConnection() {
 async function saveSheetsConfiguration(e) {
     e.preventDefault();
     
-    try {
-        const formData = new FormData(e.target);
-        const config = {
-            spreadsheet_id: formData.get('spreadsheet_id'),
-            api_key: formData.get('api_key'),
-            sync_interval: parseInt(formData.get('sync_interval')),
-            sync_enabled: formData.get('sync_enabled') === 'on',
-            sync_sheets: formData.getAll('sync_sheets')
-        };
-        
-        await axios.post('/api/sheets/configure', config);
-        
-        // Close modal
-        document.getElementById('sheets-config-modal').classList.add('hidden');
+    const formData = new FormData(e.target);
+    const formObject = Object.fromEntries(formData.entries());
+    
+    const success = await configureGoogleSheets(formObject);
+    
+    if (success) {
         e.target.reset();
-        
-        showSuccess('Configuración de Google Sheets guardada exitosamente');
-        
-        // Refresh sheets data
-        if (currentSection === 'sheets') {
-            loadSheetsData();
-        }
-    } catch (error) {
-        console.error('Error saving sheets configuration:', error);
-        showError('Error al guardar la configuración');
     }
 }
 
@@ -1417,3 +1399,375 @@ function formatDateTime(dateString) {
         return 'Fecha inválida';
     }
 }
+
+// ===== PROJECTS PIPELINE FUNCTIONS =====
+
+let pipelineData = [];
+let currentPage = 1;
+const recordsPerPage = 10;
+
+// Initialize Projects Pipeline functionality when sheets section is shown
+function initializeProjectsPipeline() {
+    loadSheetsConfig();
+    loadProjectsPipelineData();
+    setupProjectsPipelineEvents();
+}
+
+// Setup event listeners for Projects Pipeline
+function setupProjectsPipelineEvents() {
+    // Refresh button
+    const refreshBtn = document.getElementById('refresh-pipeline-btn');
+    if (refreshBtn) {
+        refreshBtn.addEventListener('click', loadProjectsPipelineData);
+    }
+
+    // Search functionality
+    const searchBtn = document.getElementById('search-pipeline-btn');
+    const searchInput = document.getElementById('pipeline-search');
+    
+    if (searchBtn && searchInput) {
+        searchBtn.addEventListener('click', function() {
+            const query = searchInput.value.trim();
+            loadProjectsPipelineData(query);
+        });
+        
+        searchInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                const query = this.value.trim();
+                loadProjectsPipelineData(query);
+            }
+        });
+    }
+
+    // Pagination
+    const prevPage = document.getElementById('prev-page');
+    const nextPage = document.getElementById('next-page');
+    const prevPageMobile = document.getElementById('prev-page-mobile');
+    const nextPageMobile = document.getElementById('next-page-mobile');
+
+    if (prevPage) prevPage.addEventListener('click', () => changePage(-1));
+    if (nextPage) nextPage.addEventListener('click', () => changePage(1));
+    if (prevPageMobile) prevPageMobile.addEventListener('click', () => changePage(-1));
+    if (nextPageMobile) nextPageMobile.addEventListener('click', () => changePage(1));
+
+    // Sync button
+    const syncBtn = document.getElementById('sync-sheets-btn');
+    if (syncBtn) {
+        syncBtn.addEventListener('click', syncProjectsPipeline);
+    }
+
+    // Configure button
+    const configureBtn = document.getElementById('configure-sheets-btn');
+    if (configureBtn) {
+        configureBtn.addEventListener('click', function() {
+            const modal = document.getElementById('sheets-config-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+            }
+        });
+    }
+}
+
+// Load Google Sheets configuration
+async function loadSheetsConfig() {
+    try {
+        const response = await axios.get('/api/sheets/config');
+        const config = response.data;
+        
+        const statusDiv = document.getElementById('sheets-status');
+        const lastSyncSpan = document.getElementById('pipeline-last-sync');
+        
+        if (config.configured) {
+            statusDiv.innerHTML = `
+                <div class="flex items-center p-4 bg-green-50 rounded-lg">
+                    <i class="fas fa-check-circle text-green-400 mr-3"></i>
+                    <div>
+                        <div class="font-medium text-green-800">Google Sheets Configurado</div>
+                        <div class="text-sm text-green-700">
+                            Sheet: ${config.sheet_name || 'Projects_Pipeline'} | 
+                            Sync: ${config.sync_enabled ? 'Activo' : 'Inactivo'} |
+                            Intervalo: ${config.sync_interval_minutes || 15} min
+                        </div>
+                        ${config.last_sync ? `<div class="text-xs text-green-600 mt-1">Última sync: ${formatDateTime(config.last_sync)}</div>` : ''}
+                    </div>
+                </div>
+            `;
+            
+            if (lastSyncSpan) {
+                lastSyncSpan.textContent = config.last_sync ? 
+                    `Sync: ${new Date(config.last_sync).toLocaleString('es-ES')}` : 
+                    'Configurado';
+                lastSyncSpan.className = 'text-sm text-green-600 font-medium';
+            }
+        } else {
+            statusDiv.innerHTML = `
+                <div class="flex items-center p-4 bg-yellow-50 rounded-lg">
+                    <i class="fas fa-exclamation-triangle text-yellow-400 mr-3"></i>
+                    <div>
+                        <div class="font-medium text-yellow-800">Google Sheets No Configurado</div>
+                        <div class="text-sm text-yellow-700">
+                            Configura tu hoja Projects_Pipeline para comenzar la sincronización.
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            if (lastSyncSpan) {
+                lastSyncSpan.textContent = 'Configurar';
+                lastSyncSpan.className = 'text-sm text-orange-600 font-medium';
+            }
+        }
+    } catch (error) {
+        console.error('Error loading sheets config:', error);
+        const statusDiv = document.getElementById('sheets-status');
+        if (statusDiv) {
+            statusDiv.innerHTML = `
+                <div class="flex items-center p-4 bg-red-50 rounded-lg">
+                    <i class="fas fa-exclamation-circle text-red-400 mr-3"></i>
+                    <div>
+                        <div class="font-medium text-red-800">Error de Configuración</div>
+                        <div class="text-sm text-red-700">No se pudo cargar la configuración</div>
+                    </div>
+                </div>
+            `;
+        }
+    }
+}
+
+// Load Projects Pipeline data
+async function loadProjectsPipelineData(search = '') {
+    try {
+        const params = new URLSearchParams({
+            limit: recordsPerPage,
+            offset: (currentPage - 1) * recordsPerPage
+        });
+        
+        if (search) {
+            params.append('search', search);
+        }
+
+        const response = await axios.get(`/api/projects-pipeline?${params.toString()}`);
+        pipelineData = response.data;
+        
+        renderProjectsPipelineTable();
+        updatePipelineStats();
+        
+    } catch (error) {
+        console.error('Error loading pipeline data:', error);
+        showNotification('Error al cargar datos del pipeline', 'error');
+    }
+}
+
+// Render Projects Pipeline table
+function renderProjectsPipelineTable() {
+    const tableBody = document.getElementById('pipeline-data-table');
+    if (!tableBody) return;
+
+    if (pipelineData.length === 0) {
+        tableBody.innerHTML = `
+            <tr>
+                <td colspan="4" class="px-6 py-4 text-center text-sm text-gray-500">
+                    No hay datos sincronizados. Configure Google Sheets y ejecute la primera sincronización.
+                </td>
+            </tr>
+        `;
+        return;
+    }
+
+    const rows = pipelineData.map(record => {
+        const parsedData = record.parsed_data || {};
+        
+        // Get some key fields to show
+        const keyFields = Object.keys(parsedData)
+            .filter(key => !key.startsWith('source_') && !key.startsWith('last_'))
+            .slice(0, 4)
+            .map(key => `<strong>${key}:</strong> ${parsedData[key] || 'N/A'}`)
+            .join('<br>');
+        
+        return `
+            <tr class="hover:bg-gray-50">
+                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                    ${record.source_row_id}
+                </td>
+                <td class="px-6 py-4 text-sm text-gray-500">
+                    <div class="max-w-xs overflow-hidden">
+                        ${keyFields || 'Datos procesados'}
+                    </div>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    ${formatDateTime(record.last_synced)}
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                    <button onclick="viewPipelineRecord(${record.id})" 
+                            class="text-cortex-blue hover:text-blue-900 mr-3">
+                        <i class="fas fa-eye mr-1"></i>Ver
+                    </button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+    
+    tableBody.innerHTML = rows;
+}
+
+// Update pipeline statistics
+function updatePipelineStats() {
+    const countElement = document.getElementById('pipeline-count');
+    if (countElement) {
+        countElement.textContent = `${pipelineData.length} registros`;
+    }
+    
+    // Update pagination info
+    const showingFrom = document.getElementById('showing-from');
+    const showingTo = document.getElementById('showing-to');
+    const totalRecords = document.getElementById('total-records');
+    const pageInfo = document.getElementById('page-info');
+    
+    const start = (currentPage - 1) * recordsPerPage + 1;
+    const end = Math.min(currentPage * recordsPerPage, pipelineData.length);
+    
+    if (showingFrom) showingFrom.textContent = start;
+    if (showingTo) showingTo.textContent = end;
+    if (totalRecords) totalRecords.textContent = pipelineData.length;
+    if (pageInfo) pageInfo.textContent = `Página ${currentPage}`;
+}
+
+// Change page
+function changePage(direction) {
+    const maxPage = Math.ceil(pipelineData.length / recordsPerPage);
+    const newPage = currentPage + direction;
+    
+    if (newPage >= 1 && newPage <= maxPage) {
+        currentPage = newPage;
+        loadProjectsPipelineData();
+    }
+}
+
+// View individual pipeline record
+function viewPipelineRecord(recordId) {
+    const record = pipelineData.find(r => r.id === recordId);
+    if (!record) return;
+    
+    // Create a modal to show the detailed data
+    const modal = document.createElement('div');
+    modal.className = 'fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50';
+    modal.innerHTML = `
+        <div class="relative top-20 mx-auto p-5 border w-11/12 md:w-3/4 lg:w-1/2 shadow-lg rounded-md bg-white">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-medium text-gray-900">Registro Pipeline - Row ${record.source_row_id}</h3>
+                <button onclick="this.closest('.fixed').remove()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <h4 class="font-medium text-gray-700 mb-2">Datos Procesados:</h4>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">${JSON.stringify(record.parsed_data, null, 2)}</pre>
+                </div>
+                
+                <div>
+                    <h4 class="font-medium text-gray-700 mb-2">Datos Raw:</h4>
+                    <pre class="bg-gray-100 p-4 rounded text-sm overflow-x-auto">${JSON.stringify(record.raw_data, null, 2)}</pre>
+                </div>
+                
+                <div class="text-sm text-gray-500">
+                    <p><strong>Última sincronización:</strong> ${formatDateTime(record.last_synced)}</p>
+                    <p><strong>Creado:</strong> ${formatDateTime(record.created_at)}</p>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    document.body.appendChild(modal);
+}
+
+// Sync Projects Pipeline from Google Sheets
+async function syncProjectsPipeline() {
+    const syncBtn = document.getElementById('sync-sheets-btn');
+    if (syncBtn) {
+        const originalHTML = syncBtn.innerHTML;
+        syncBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Sincronizando...';
+        syncBtn.disabled = true;
+    }
+
+    try {
+        const response = await axios.post('/api/sheets/sync');
+        
+        if (response.data.success) {
+            showNotification(`Sincronización exitosa: ${response.data.results.synced} registros`, 'success');
+            loadProjectsPipelineData(); // Refresh data
+            loadSheetsConfig(); // Refresh config status
+        } else {
+            throw new Error(response.data.error || 'Sync failed');
+        }
+    } catch (error) {
+        console.error('Sync error:', error);
+        const message = error.response?.data?.details || error.response?.data?.error || error.message;
+        showNotification(`Error en sincronización: ${message}`, 'error');
+    } finally {
+        if (syncBtn) {
+            syncBtn.innerHTML = originalHTML;
+            syncBtn.disabled = false;
+        }
+    }
+}
+
+// Configure Google Sheets (handle form submission)
+async function configureGoogleSheets(formData) {
+    try {
+        // Test connection first
+        const testResponse = await axios.post('/api/sheets/test', {
+            sheetId: formData.spreadsheet_id,
+            apiKey: formData.api_key,
+            sheetName: formData.sheet_name || 'Projects_Pipeline'
+        });
+
+        if (!testResponse.data.success) {
+            throw new Error(testResponse.data.message || 'Connection test failed');
+        }
+
+        // Save configuration
+        const configResponse = await axios.post('/api/sheets/configure', {
+            sheetId: formData.spreadsheet_id,
+            apiKey: formData.api_key,
+            sheetName: formData.sheet_name || 'Projects_Pipeline',
+            syncEnabled: formData.sync_enabled === 'on',
+            syncInterval: parseInt(formData.sync_interval) || 15
+        });
+
+        if (configResponse.data.success) {
+            showNotification('Configuración guardada exitosamente', 'success');
+            loadSheetsConfig(); // Refresh config display
+            
+            // Close modal
+            const modal = document.getElementById('sheets-config-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+            }
+            
+            return true;
+        } else {
+            throw new Error(configResponse.data.error || 'Failed to save configuration');
+        }
+    } catch (error) {
+        console.error('Configuration error:', error);
+        const message = error.response?.data?.details || error.response?.data?.error || error.message;
+        showNotification(`Error de configuración: ${message}`, 'error');
+        return false;
+    }
+}
+
+// Initialize when sheets section is shown
+document.addEventListener('DOMContentLoaded', function() {
+    const originalShowSection = window.showSection;
+    window.showSection = function(section) {
+        if (originalShowSection) {
+            originalShowSection(section);
+        }
+        
+        if (section === 'sheets') {
+            setTimeout(initializeProjectsPipeline, 100);
+        }
+    };
+});
