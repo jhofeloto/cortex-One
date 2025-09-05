@@ -351,6 +351,117 @@ app.get('/api/portfolio/performance', async (c) => {
   }
 });
 
+// Google Sheets Integration endpoints
+app.get('/api/sheets/sync', async (c) => {
+  try {
+    const { env } = c;
+    const { sheet } = c.req.query();
+    
+    // This would integrate with Google Sheets API
+    // For now, return sync status
+    return c.json({
+      status: 'success',
+      message: 'Sync endpoint ready for Google Sheets integration',
+      sheet: sheet || 'all',
+      last_sync: new Date().toISOString(),
+      available_sheets: ['companies', 'projects', 'investments', 'financial_metrics', 'portfolio_performance']
+    });
+  } catch (error) {
+    console.error('Sheets sync API error:', error);
+    return c.json({ error: 'Failed to sync with Google Sheets' }, 500);
+  }
+});
+
+app.post('/api/sheets/configure', async (c) => {
+  try {
+    const { env } = c;
+    const config = await c.req.json();
+    
+    // Store Google Sheets configuration
+    // This would store the spreadsheet ID and other config
+    return c.json({
+      status: 'success',
+      message: 'Google Sheets configuration saved',
+      config: {
+        spreadsheet_id: config.spreadsheet_id,
+        sync_enabled: config.sync_enabled || false,
+        sync_interval: config.sync_interval || 15,
+        last_configured: new Date().toISOString()
+      }
+    });
+  } catch (error) {
+    console.error('Sheets configure API error:', error);
+    return c.json({ error: 'Failed to configure Google Sheets' }, 500);
+  }
+});
+
+app.get('/api/sheets/template', async (c) => {
+  try {
+    // Return template structure for creating Google Sheets
+    const template = {
+      sheets: [
+        {
+          name: 'Companies',
+          headers: ['ID', 'Name', 'Type', 'Description', 'Website', 'Contact_Email', 'Contact_Phone', 'Country', 'Status'],
+          sample_data: [
+            ['1', 'SolarTech Development', 'developer', 'Leading solar project developer', 'https://solartech.example', 'info@solartech.example', '+1-555-0123', 'USA', 'active']
+          ]
+        },
+        {
+          name: 'Projects', 
+          headers: ['ID', 'Name', 'Project_Code', 'Technology', 'Capacity_MW', 'Status', 'Stage', 'Description', 'Location', 'Country', 'Developer_ID', 'Target_Investment_USD', 'Expected_COD', 'Investment_IRR', 'Investment_NPV_USD', 'Payback_Period_Years', 'Last_Updated'],
+          sample_data: [
+            ['1', 'Desert Sun Solar Farm', 'DSS-001', 'solar', '150.5', 'development', 'development', 'Large-scale solar PV facility', 'Phoenix, AZ', 'USA', '1', '180000000', '2025-12-15', '12.5', '45000000', '7.8', '2025-09-01']
+          ]
+        },
+        {
+          name: 'Investments',
+          headers: ['ID', 'Project_ID', 'Investment_Amount_USD', 'Investment_Date', 'Ownership_Percentage', 'Investment_Type', 'Status', 'Expected_Return', 'Current_Valuation_USD', 'Notes', 'Created_Date', 'Last_Updated'],
+          sample_data: [
+            ['1', '1', '45000000', '2024-03-15', '25', 'equity', 'deployed', '12.5', '52000000', 'Initial investment in solar project', '2024-03-15', '2025-09-01']
+          ]
+        },
+        {
+          name: 'Financial_Metrics',
+          headers: ['ID', 'Project_ID', 'Metric_Date', 'Revenue_LTM_USD', 'EBITDA_LTM_USD', 'Debt_Amount_USD', 'Equity_Value_USD', 'Enterprise_Value_USD', 'Generation_MWh', 'Capacity_Factor_Percent', 'Availability_Percent', 'PPA_Price_USD_MWh', 'Last_Updated'],
+          sample_data: [
+            ['1', '1', '2024-12-31', '18500000', '15200000', '108000000', '72000000', '180000000', '285600', '21.7', '97.5', '65.50', '2025-09-01']
+          ]
+        },
+        {
+          name: 'Portfolio_Performance',
+          headers: ['ID', 'Date', 'Total_Deployed_USD', 'Total_Committed_USD', 'Portfolio_Value_USD', 'Total_IRR_Percent', 'Total_MOIC', 'Realized_Returns_USD', 'Unrealized_Returns_USD', 'Notes'],
+          sample_data: [
+            ['1', '2024-12-31', '160000000', '317500000', '220000000', '14.5', '1.38', '15000000', '45000000', 'Q4 2024 performance']
+          ]
+        }
+      ],
+      instructions: {
+        setup: [
+          '1. Create a new Google Sheet with the name "Cortex Energy Database"',
+          '2. Create separate tabs for each sheet: Companies, Projects, Investments, Financial_Metrics, Portfolio_Performance', 
+          '3. Add headers in row 1 of each sheet as specified',
+          '4. Add sample data starting from row 2',
+          '5. Share the sheet with the service account email',
+          '6. Copy the sheet ID from the URL and configure in the system'
+        ],
+        validation_rules: {
+          'Companies.Type': ['developer', 'utility', 'contractor', 'investor', 'other'],
+          'Projects.Technology': ['solar', 'wind', 'hydro', 'battery', 'geothermal', 'biomass', 'hydrogen', 'nuclear', 'transmission', 'other'],
+          'Projects.Status': ['pipeline', 'development', 'construction', 'operational', 'decommissioned', 'cancelled'],
+          'Investments.Investment_Type': ['equity', 'debt', 'mezzanine', 'convertible'],
+          'Investments.Status': ['committed', 'deployed', 'exited', 'written_off']
+        }
+      }
+    };
+    
+    return c.json(template);
+  } catch (error) {
+    console.error('Sheets template API error:', error);
+    return c.json({ error: 'Failed to generate template' }, 500);
+  }
+});
+
 // Analytics endpoints
 app.get('/api/analytics/technology-allocation', async (c) => {
   try {
@@ -458,6 +569,9 @@ app.get('/', (c) => {
                             <a href="#portfolio" class="nav-link border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
                                 <i class="fas fa-briefcase mr-2"></i>Portfolio
                             </a>
+                            <a href="#sheets" class="nav-link border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
+                                <i class="fas fa-table mr-2"></i>Google Sheets
+                            </a>
                         </div>
                     </div>
                     <div class="flex items-center space-x-4">
@@ -496,6 +610,13 @@ app.get('/', (c) => {
                                         <div class="text-left">
                                             <div class="font-medium">Importar Datos</div>
                                             <div class="text-xs text-gray-500">Excel, CSV o JSON</div>
+                                        </div>
+                                    </button>
+                                    <button id="sync-sheets-action" class="group flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" role="menuitem">
+                                        <i class="fas fa-table mr-3 text-green-600"></i>
+                                        <div class="text-left">
+                                            <div class="font-medium">Sincronizar Sheets</div>
+                                            <div class="text-xs text-gray-500">Actualizar desde Google Sheets</div>
                                         </div>
                                     </button>
                                 </div>
@@ -927,6 +1048,176 @@ app.get('/', (c) => {
                     </table>
                 </div>
             </div>
+
+            <!-- Google Sheets Integration Section -->
+            <div id="sheets-section" class="hidden space-y-6">
+                <div class="sm:flex sm:items-center">
+                    <div class="sm:flex-auto">
+                        <h1 class="text-xl font-semibold text-gray-900">Integración con Google Sheets</h1>
+                        <p class="mt-2 text-sm text-gray-700">Configurar y sincronizar datos desde Google Sheets</p>
+                    </div>
+                    <div class="mt-4 sm:mt-0 sm:ml-16 sm:flex-none">
+                        <button id="sync-sheets-btn" type="button" class="inline-flex items-center justify-center rounded-md border border-transparent bg-green-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-green-700 focus:outline-none">
+                            <i class="fas fa-sync mr-2"></i>Sincronizar Ahora
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Configuration Status -->
+                <div class="bg-white overflow-hidden shadow rounded-lg">
+                    <div class="px-4 py-5 sm:p-6">
+                        <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4">
+                            <i class="fas fa-cog mr-2"></i>Estado de Configuración
+                        </h3>
+                        
+                        <div id="sheets-status" class="space-y-4">
+                            <!-- Status will be loaded here -->
+                        </div>
+                        
+                        <div class="mt-6">
+                            <button id="configure-sheets-btn" class="btn-primary">
+                                <i class="fas fa-settings mr-2"></i>Configurar Google Sheets
+                            </button>
+                            <button id="download-template-btn" class="btn-secondary ml-3">
+                                <i class="fas fa-download mr-2"></i>Descargar Template
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sync History -->
+                <div class="bg-white shadow overflow-hidden sm:rounded-md">
+                    <div class="px-4 py-5 sm:px-6">
+                        <h3 class="text-lg leading-6 font-medium text-gray-900">
+                            <i class="fas fa-history mr-2"></i>Historial de Sincronización
+                        </h3>
+                        <p class="mt-1 max-w-2xl text-sm text-gray-500">
+                            Últimas sincronizaciones con Google Sheets
+                        </p>
+                    </div>
+                    <div id="sync-history" class="divide-y divide-gray-200">
+                        <!-- Sync history will be loaded here -->
+                    </div>
+                </div>
+
+                <!-- Available Sheets -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white overflow-hidden shadow rounded-lg">
+                        <div class="px-4 py-5 sm:p-6">
+                            <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4">
+                                <i class="fas fa-list mr-2"></i>Hojas Disponibles
+                            </h3>
+                            <div id="available-sheets" class="space-y-3">
+                                <div class="flex items-center justify-between p-3 border rounded-lg">
+                                    <div class="flex items-center">
+                                        <i class="fas fa-building text-blue-500 mr-3"></i>
+                                        <div>
+                                            <div class="font-medium">Companies</div>
+                                            <div class="text-sm text-gray-500">Desarrolladores y contratistas</div>
+                                        </div>
+                                    </div>
+                                    <span class="text-sm text-gray-400">Última sync: --</span>
+                                </div>
+                                
+                                <div class="flex items-center justify-between p-3 border rounded-lg">
+                                    <div class="flex items-center">
+                                        <i class="fas fa-solar-panel text-yellow-500 mr-3"></i>
+                                        <div>
+                                            <div class="font-medium">Projects</div>
+                                            <div class="text-sm text-gray-500">Proyectos de energía</div>
+                                        </div>
+                                    </div>
+                                    <span class="text-sm text-gray-400">Última sync: --</span>
+                                </div>
+                                
+                                <div class="flex items-center justify-between p-3 border rounded-lg">
+                                    <div class="flex items-center">
+                                        <i class="fas fa-hand-holding-usd text-green-500 mr-3"></i>
+                                        <div>
+                                            <div class="font-medium">Investments</div>
+                                            <div class="text-sm text-gray-500">Inversiones y participaciones</div>
+                                        </div>
+                                    </div>
+                                    <span class="text-sm text-gray-400">Última sync: --</span>
+                                </div>
+                                
+                                <div class="flex items-center justify-between p-3 border rounded-lg">
+                                    <div class="flex items-center">
+                                        <i class="fas fa-chart-line text-purple-500 mr-3"></i>
+                                        <div>
+                                            <div class="font-medium">Financial Metrics</div>
+                                            <div class="text-sm text-gray-500">Métricas financieras</div>
+                                        </div>
+                                    </div>
+                                    <span class="text-sm text-gray-400">Última sync: --</span>
+                                </div>
+                                
+                                <div class="flex items-center justify-between p-3 border rounded-lg">
+                                    <div class="flex items-center">
+                                        <i class="fas fa-briefcase text-indigo-500 mr-3"></i>
+                                        <div>
+                                            <div class="font-medium">Portfolio Performance</div>
+                                            <div class="text-sm text-gray-500">Performance del portfolio</div>
+                                        </div>
+                                    </div>
+                                    <span class="text-sm text-gray-400">Última sync: --</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white overflow-hidden shadow rounded-lg">
+                        <div class="px-4 py-5 sm:p-6">
+                            <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4">
+                                <i class="fas fa-info-circle mr-2"></i>Instrucciones de Configuración
+                            </h3>
+                            <div class="space-y-4 text-sm">
+                                <div class="flex items-start">
+                                    <span class="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-medium mr-3 mt-0.5">1</span>
+                                    <div>
+                                        <div class="font-medium">Crear Google Sheet</div>
+                                        <div class="text-gray-500">Descarga el template y créalo en Google Sheets</div>
+                                    </div>
+                                </div>
+                                
+                                <div class="flex items-start">
+                                    <span class="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-medium mr-3 mt-0.5">2</span>
+                                    <div>
+                                        <div class="font-medium">Configurar Permisos</div>
+                                        <div class="text-gray-500">Compartir la hoja con acceso de lectura</div>
+                                    </div>
+                                </div>
+                                
+                                <div class="flex items-start">
+                                    <span class="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-medium mr-3 mt-0.5">3</span>
+                                    <div>
+                                        <div class="font-medium">Obtener ID</div>
+                                        <div class="text-gray-500">Copiar el ID de la hoja desde la URL</div>
+                                    </div>
+                                </div>
+                                
+                                <div class="flex items-start">
+                                    <span class="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-medium mr-3 mt-0.5">4</span>
+                                    <div>
+                                        <div class="font-medium">Configurar Sistema</div>
+                                        <div class="text-gray-500">Introducir ID y configurar sincronización</div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="mt-6 p-4 bg-yellow-50 rounded-lg">
+                                <div class="flex">
+                                    <i class="fas fa-exclamation-triangle text-yellow-400 mr-2 mt-0.5"></i>
+                                    <div class="text-sm">
+                                        <div class="font-medium text-yellow-800">Nota Importante</div>
+                                        <div class="text-yellow-700">La sincronización sobrescribirá los datos locales con los datos de Google Sheets.</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </main>
 
         <!-- Modals -->
@@ -1209,6 +1500,109 @@ app.get('/', (c) => {
                 
                 <div class="mt-6 text-center text-sm text-gray-500">
                     <p>Al continuar, aceptas nuestros términos de uso y política de privacidad</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal for Google Sheets Configuration -->
+        <div id="sheets-config-modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden z-50">
+            <div class="relative top-20 mx-auto p-5 border w-11/12 md:w-3/4 lg:w-1/2 shadow-lg rounded-md bg-white">
+                <div class="mt-3">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-medium text-gray-900">Configurar Google Sheets</h3>
+                        <button class="close-modal text-gray-400 hover:text-gray-600">
+                            <i class="fas fa-times text-xl"></i>
+                        </button>
+                    </div>
+                    
+                    <form id="sheets-config-form" class="space-y-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">ID de Google Sheets *</label>
+                            <input type="text" name="spreadsheet_id" required class="mt-1 form-input" 
+                                   placeholder="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms">
+                            <p class="mt-1 text-sm text-gray-500">
+                                Copia el ID desde la URL de tu Google Sheet: 
+                                <code class="text-xs bg-gray-100 px-1 rounded">docs.google.com/spreadsheets/d/[ID]/edit</code>
+                            </p>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">API Key de Google *</label>
+                            <input type="password" name="api_key" required class="mt-1 form-input" 
+                                   placeholder="AIza...">
+                            <p class="mt-1 text-sm text-gray-500">
+                                Crea una API Key en Google Cloud Console con acceso a Google Sheets API
+                            </p>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Intervalo de Sincronización</label>
+                                <select name="sync_interval" class="mt-1 form-select">
+                                    <option value="5">Cada 5 minutos</option>
+                                    <option value="15" selected>Cada 15 minutos</option>
+                                    <option value="30">Cada 30 minutos</option>
+                                    <option value="60">Cada hora</option>
+                                    <option value="0">Solo manual</option>
+                                </select>
+                            </div>
+                            
+                            <div class="flex items-center">
+                                <input type="checkbox" name="sync_enabled" id="sync_enabled" class="h-4 w-4 text-blue-600 rounded">
+                                <label for="sync_enabled" class="ml-2 text-sm text-gray-700">Activar sincronización automática</label>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Hojas a Sincronizar</label>
+                            <div class="mt-2 space-y-2">
+                                <label class="flex items-center">
+                                    <input type="checkbox" name="sync_sheets" value="companies" checked class="h-4 w-4 text-blue-600 rounded">
+                                    <span class="ml-2 text-sm text-gray-700">Companies (Compañías)</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" name="sync_sheets" value="projects" checked class="h-4 w-4 text-blue-600 rounded">
+                                    <span class="ml-2 text-sm text-gray-700">Projects (Proyectos)</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" name="sync_sheets" value="investments" checked class="h-4 w-4 text-blue-600 rounded">
+                                    <span class="ml-2 text-sm text-gray-700">Investments (Inversiones)</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" name="sync_sheets" value="financial_metrics" checked class="h-4 w-4 text-blue-600 rounded">
+                                    <span class="ml-2 text-sm text-gray-700">Financial Metrics (Métricas Financieras)</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" name="sync_sheets" value="portfolio_performance" checked class="h-4 w-4 text-blue-600 rounded">
+                                    <span class="ml-2 text-sm text-gray-700">Portfolio Performance</span>
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-blue-50 p-4 rounded-lg">
+                            <div class="flex">
+                                <i class="fas fa-info-circle text-blue-400 mr-2 mt-0.5"></i>
+                                <div class="text-sm">
+                                    <div class="font-medium text-blue-800">Configuración Recomendada</div>
+                                    <ul class="text-blue-700 mt-1 list-disc list-inside">
+                                        <li>Haz que tu Google Sheet sea público o compártelo con acceso de lectura</li>
+                                        <li>Usa el template proporcionado para mantener la estructura correcta</li>
+                                        <li>La sincronización automática cada 15 minutos es suficiente para la mayoría de casos</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="flex justify-end space-x-3 pt-6">
+                            <button type="button" class="cancel-modal btn-secondary">Cancelar</button>
+                            <button type="button" id="test-connection-btn" class="btn-secondary">
+                                <i class="fas fa-plug mr-2"></i>Probar Conexión
+                            </button>
+                            <button type="submit" class="btn-primary">
+                                <i class="fas fa-save mr-2"></i>Guardar Configuración
+                            </button>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>

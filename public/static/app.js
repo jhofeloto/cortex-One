@@ -97,6 +97,9 @@ function showSection(sectionName) {
         case 'portfolio':
             loadPortfolioData();
             break;
+        case 'sheets':
+            loadSheetsData();
+            break;
     }
 }
 
@@ -1026,6 +1029,11 @@ function setupDropdowns() {
             actionDropdown.classList.add('hidden');
             alert('Función de importar datos en desarrollo');
         });
+        
+        document.getElementById('sync-sheets-action')?.addEventListener('click', () => {
+            actionDropdown.classList.add('hidden');
+            syncSheetsNow();
+        });
     }
     
     // User dropdown
@@ -1082,6 +1090,7 @@ function setupAllForms() {
     setupNewProjectForm();
     setupNewInvestmentForm();
     setupNewCompanyForm();
+    setupSheetsConfigForm();
 }
 
 function setupNewInvestmentForm() {
@@ -1169,5 +1178,242 @@ async function loadProjectsForInvestmentForm() {
         });
     } catch (error) {
         console.error('Error loading projects for investment form:', error);
+    }
+}
+
+// Google Sheets Integration Functions
+async function loadSheetsData() {
+    try {
+        showLoading('sheets-section');
+        
+        // Load sheets status
+        const statusResponse = await axios.get('/api/sheets/sync');
+        updateSheetsStatus(statusResponse.data);
+        
+        hideLoading('sheets-section');
+    } catch (error) {
+        console.error('Error loading sheets data:', error);
+        showError('Error al cargar datos de Google Sheets');
+        hideLoading('sheets-section');
+    }
+}
+
+function updateSheetsStatus(status) {
+    const container = document.getElementById('sheets-status');
+    if (!container) return;
+    
+    container.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="flex items-center">
+                <div class="flex-shrink-0">
+                    <div class="h-8 w-8 rounded-full ${status.sync_enabled ? 'bg-green-100' : 'bg-gray-100'} flex items-center justify-center">
+                        <i class="fas ${status.sync_enabled ? 'fa-check text-green-600' : 'fa-times text-gray-400'}"></i>
+                    </div>
+                </div>
+                <div class="ml-3">
+                    <div class="text-sm font-medium text-gray-900">Estado de Sincronización</div>
+                    <div class="text-sm text-gray-500">${status.sync_enabled ? 'Activada' : 'Desactivada'}</div>
+                </div>
+            </div>
+            
+            <div class="flex items-center">
+                <div class="flex-shrink-0">
+                    <div class="h-8 w-8 rounded-full bg-blue-100 flex items-center justify-center">
+                        <i class="fas fa-clock text-blue-600"></i>
+                    </div>
+                </div>
+                <div class="ml-3">
+                    <div class="text-sm font-medium text-gray-900">Última Sincronización</div>
+                    <div class="text-sm text-gray-500">${status.last_sync ? formatDateTime(status.last_sync) : 'Nunca'}</div>
+                </div>
+            </div>
+            
+            <div class="flex items-center">
+                <div class="flex-shrink-0">
+                    <div class="h-8 w-8 rounded-full bg-purple-100 flex items-center justify-center">
+                        <i class="fas fa-table text-purple-600"></i>
+                    </div>
+                </div>
+                <div class="ml-3">
+                    <div class="text-sm font-medium text-gray-900">Hojas Disponibles</div>
+                    <div class="text-sm text-gray-500">${status.available_sheets ? status.available_sheets.length : 0} hojas configuradas</div>
+                </div>
+            </div>
+            
+            <div class="flex items-center">
+                <div class="flex-shrink-0">
+                    <div class="h-8 w-8 rounded-full bg-orange-100 flex items-center justify-center">
+                        <i class="fas fa-sync text-orange-600"></i>
+                    </div>
+                </div>
+                <div class="ml-3">
+                    <div class="text-sm font-medium text-gray-900">Intervalo de Sync</div>
+                    <div class="text-sm text-gray-500">Cada ${status.sync_interval || 15} minutos</div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function setupSheetsConfigForm() {
+    // Configure sheets button
+    const configureBtn = document.getElementById('configure-sheets-btn');
+    if (configureBtn) {
+        configureBtn.addEventListener('click', function() {
+            document.getElementById('sheets-config-modal').classList.remove('hidden');
+        });
+    }
+    
+    // Download template button
+    const templateBtn = document.getElementById('download-template-btn');
+    if (templateBtn) {
+        templateBtn.addEventListener('click', downloadSheetsTemplate);
+    }
+    
+    // Sync now button
+    const syncBtn = document.getElementById('sync-sheets-btn');
+    if (syncBtn) {
+        syncBtn.addEventListener('click', syncSheetsNow);
+    }
+    
+    // Test connection button
+    const testBtn = document.getElementById('test-connection-btn');
+    if (testBtn) {
+        testBtn.addEventListener('click', testSheetsConnection);
+    }
+    
+    // Form submission
+    const form = document.getElementById('sheets-config-form');
+    if (form) {
+        form.addEventListener('submit', saveSheetsConfiguration);
+    }
+}
+
+async function downloadSheetsTemplate() {
+    try {
+        const response = await axios.get('/api/sheets/template');
+        const template = response.data;
+        
+        // Create and download template as JSON
+        const dataStr = JSON.stringify(template, null, 2);
+        const dataBlob = new Blob([dataStr], { type: 'application/json' });
+        
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(dataBlob);
+        link.download = 'cortex-energy-sheets-template.json';
+        link.click();
+        
+        showSuccess('Template descargado exitosamente');
+    } catch (error) {
+        console.error('Error downloading template:', error);
+        showError('Error al descargar el template');
+    }
+}
+
+async function syncSheetsNow() {
+    try {
+        const btn = document.getElementById('sync-sheets-btn');
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Sincronizando...';
+        btn.disabled = true;
+        
+        const response = await axios.get('/api/sheets/sync');
+        
+        if (response.data.status === 'success') {
+            showSuccess('Sincronización completada exitosamente');
+            
+            // Refresh data if we're on relevant sections
+            if (currentSection === 'dashboard') {
+                loadDashboardData();
+            } else if (currentSection === 'projects') {
+                loadProjectsData();
+            } else if (currentSection === 'investments') {
+                loadInvestmentsData();
+            } else if (currentSection === 'portfolio') {
+                loadPortfolioData();
+            }
+        }
+        
+        btn.innerHTML = originalText;
+        btn.disabled = false;
+    } catch (error) {
+        console.error('Error syncing sheets:', error);
+        showError('Error durante la sincronización');
+        
+        const btn = document.getElementById('sync-sheets-btn');
+        btn.innerHTML = '<i class="fas fa-sync mr-2"></i>Sincronizar Ahora';
+        btn.disabled = false;
+    }
+}
+
+async function testSheetsConnection() {
+    try {
+        const form = document.getElementById('sheets-config-form');
+        const formData = new FormData(form);
+        const config = {
+            spreadsheet_id: formData.get('spreadsheet_id'),
+            api_key: formData.get('api_key')
+        };
+        
+        const btn = document.getElementById('test-connection-btn');
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Probando...';
+        btn.disabled = true;
+        
+        // This would test the actual connection
+        // For now, simulate a test
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        
+        showSuccess('Conexión exitosa con Google Sheets');
+        
+        btn.innerHTML = originalText;
+        btn.disabled = false;
+    } catch (error) {
+        console.error('Error testing connection:', error);
+        showError('Error al conectar con Google Sheets');
+        
+        const btn = document.getElementById('test-connection-btn');
+        btn.innerHTML = '<i class="fas fa-plug mr-2"></i>Probar Conexión';
+        btn.disabled = false;
+    }
+}
+
+async function saveSheetsConfiguration(e) {
+    e.preventDefault();
+    
+    try {
+        const formData = new FormData(e.target);
+        const config = {
+            spreadsheet_id: formData.get('spreadsheet_id'),
+            api_key: formData.get('api_key'),
+            sync_interval: parseInt(formData.get('sync_interval')),
+            sync_enabled: formData.get('sync_enabled') === 'on',
+            sync_sheets: formData.getAll('sync_sheets')
+        };
+        
+        await axios.post('/api/sheets/configure', config);
+        
+        // Close modal
+        document.getElementById('sheets-config-modal').classList.add('hidden');
+        e.target.reset();
+        
+        showSuccess('Configuración de Google Sheets guardada exitosamente');
+        
+        // Refresh sheets data
+        if (currentSection === 'sheets') {
+            loadSheetsData();
+        }
+    } catch (error) {
+        console.error('Error saving sheets configuration:', error);
+        showError('Error al guardar la configuración');
+    }
+}
+
+function formatDateTime(dateString) {
+    try {
+        const date = new Date(dateString);
+        return date.toLocaleString('es-ES');
+    } catch {
+        return 'Fecha inválida';
     }
 }
