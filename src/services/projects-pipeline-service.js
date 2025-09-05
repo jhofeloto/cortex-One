@@ -30,7 +30,7 @@ export class ProjectsPipelineService {
   }
 
   /**
-   * Transform raw Google Sheets data to database format
+   * Transform raw Google Sheets data to database format using intelligent mapping
    */
   transformProjectsPipelineData(rawData) {
     if (rawData.length === 0) return [];
@@ -41,17 +41,34 @@ export class ProjectsPipelineService {
     console.log('Projects_Pipeline Headers:', headers);
     console.log('Sample data row:', dataRows[0]);
     
+    // Create intelligent field mapping
+    const fieldMappings = headers.map(header => {
+      return {
+        originalHeader: header,
+        normalizedField: this.intelligentHeaderMapping(header),
+        columnIndex: headers.indexOf(header)
+      };
+    });
+    
+    console.log('Field Mappings:', fieldMappings);
+    
     return {
       headers,
       dataRows,
+      fieldMappings,
       transformedProjects: dataRows.map((row, index) => {
         const project = {};
         
-        // Map each column to a standardized field
-        headers.forEach((header, colIndex) => {
-          const value = row[colIndex] || '';
-          const normalizedHeader = this.normalizeHeader(header);
-          project[normalizedHeader] = this.normalizeValue(value, normalizedHeader);
+        // Map each column using intelligent mapping
+        fieldMappings.forEach(mapping => {
+          const rawValue = row[mapping.columnIndex] || '';
+          const fieldName = mapping.normalizedField;
+          const normalizedValue = this.intelligentValueMapping(rawValue, fieldName);
+          
+          project[fieldName] = normalizedValue;
+          
+          // Also keep original values for reference
+          project[`original_${mapping.originalHeader}`] = rawValue;
         });
         
         // Ensure we have required fields
@@ -62,6 +79,109 @@ export class ProjectsPipelineService {
         return project;
       })
     };
+  }
+
+  /**
+   * Intelligent header mapping based on content analysis
+   */
+  intelligentHeaderMapping(header) {
+    if (!header) return 'unknown_field';
+    
+    const headerStr = header.toString().toLowerCase().trim();
+    
+    // Direct mapping patterns
+    const mappingPatterns = [
+      { pattern: /^p-\d+$/i, field: 'project_code' },
+      { pattern: /(project.*code|codigo.*proyecto)/i, field: 'project_code' },
+      { pattern: /(project.*name|nombre.*proyecto)/i, field: 'project_name' },
+      { pattern: /(country|pais)/i, field: 'country' },
+      { pattern: /(location|ubicacion|ciudad)/i, field: 'location' },
+      { pattern: /(capacity|capacidad|mw|potencia)/i, field: 'capacity_mw' },
+      { pattern: /(technology|tecnologia|tipo)/i, field: 'technology' },
+      { pattern: /(stage|etapa|fase)/i, field: 'stage' },
+      { pattern: /(status|estado)/i, field: 'status' },
+      { pattern: /(investment|inversion|capex)/i, field: 'investment_amount' },
+      { pattern: /(irr|tir|rentabilidad)/i, field: 'irr' },
+      { pattern: /(npv|van)/i, field: 'npv' },
+      { pattern: /(date.*start|fecha.*inicio)/i, field: 'start_date' },
+      { pattern: /(date.*cod|fecha.*cod|fecha.*comercial)/i, field: 'cod_date' },
+      { pattern: /(link|enlace|drive|documento)/i, field: 'drive_link' },
+      { pattern: /(phase|desarrollo)/i, field: 'development_phase' },
+      { pattern: /(revenue|ingreso)/i, field: 'revenue' },
+      { pattern: /(generation|generacion)/i, field: 'generation' },
+    ];
+    
+    // Check patterns
+    for (const { pattern, field } of mappingPatterns) {
+      if (pattern.test(headerStr)) {
+        return field;
+      }
+    }
+    
+    // If no pattern matches, normalize the header
+    return this.normalizeHeader(header);
+  }
+
+  /**
+   * Intelligent value mapping based on field type
+   */
+  intelligentValueMapping(value, fieldType) {
+    if (!value || value === '') return null;
+    
+    const stringValue = value.toString().trim();
+    
+    // Technology mapping
+    if (fieldType === 'technology') {
+      const techMappings = {
+        'solar fotovoltaica': 'solar',
+        'solar': 'solar',
+        'fotovoltaica': 'solar',
+        'pv': 'solar',
+        'eolica': 'wind',
+        'wind': 'wind',
+        'viento': 'wind',
+        'hidraulica': 'hydro',
+        'hydro': 'hydro',
+        'agua': 'hydro',
+        'baterias': 'battery',
+        'battery': 'battery',
+        'almacenamiento': 'battery'
+      };
+      return techMappings[stringValue.toLowerCase()] || stringValue.toLowerCase();
+    }
+    
+    // Stage mapping
+    if (fieldType === 'stage') {
+      const stageMappings = {
+        'prefactibilidad': 'early_stage',
+        'pre-factibilidad': 'early_stage',
+        'identificacion': 'early_stage',
+        'factibilidad': 'development',
+        'desarrollo': 'development',
+        'estructuracion': 'development',
+        'fase 2': 'development',
+        'listo para construccion': 'ready_to_build',
+        'construccion': 'under_construction',
+        'operacion': 'operational',
+        'salida': 'exit'
+      };
+      return stageMappings[stringValue.toLowerCase()] || stringValue.toLowerCase();
+    }
+    
+    // Numeric fields
+    if (['capacity_mw', 'investment_amount', 'irr', 'npv', 'revenue', 'generation'].includes(fieldType)) {
+      const cleanNumber = stringValue.replace(/[$,\s]/g, '').replace(/[^\d.-]/g, '');
+      const number = parseFloat(cleanNumber);
+      return isNaN(number) ? null : number;
+    }
+    
+    // Date fields
+    if (fieldType.includes('date')) {
+      return this.parseDate(stringValue);
+    }
+    
+    // Default: return cleaned string
+    return stringValue;
   }
 
   /**
@@ -215,7 +335,8 @@ export class ProjectsPipelineService {
 
           if (result.changes > 0) {
             results.synced++;
-            if (result.meta.last_row_id) {
+            // Check if meta exists and has last_row_id to determine if it's a new record
+            if (result.meta && result.meta.last_row_id) {
               results.created++;
             } else {
               results.updated++;
@@ -225,7 +346,7 @@ export class ProjectsPipelineService {
           results.details.push({
             row: project.source_row_id,
             status: 'success',
-            action: result.meta.last_row_id ? 'created' : 'updated'
+            action: (result.meta && result.meta.last_row_id) ? 'created' : 'updated'
           });
 
         } catch (error) {

@@ -745,6 +745,188 @@ app.get('/api/sheets/history', async (c) => {
   }
 });
 
+// Migrate Projects Pipeline data to main tables
+app.post('/api/data/migrate-pipeline', async (c) => {
+  try {
+    const { env } = c;
+    
+    // Import the migration service dynamically
+    const { DataMigrationService } = await import('./services/data-migration-service.js');
+    const migrationService = new DataMigrationService(env.DB);
+    
+    // Perform migration
+    const migrationResults = await migrationService.migrateProjectsPipelineData();
+    
+    return c.json({
+      success: true,
+      message: 'Data migration completed successfully',
+      results: migrationResults
+    });
+    
+  } catch (error) {
+    console.error('Migration error:', error);
+    return c.json({ 
+      success: false,
+      error: 'Migration failed',
+      details: error.message 
+    }, 500);
+  }
+});
+
+// Get migration status
+app.get('/api/data/migration-status', async (c) => {
+  try {
+    const { env } = c;
+    
+    // Count records in each table
+    const pipelineCount = await env.DB.prepare(`SELECT COUNT(*) as count FROM projects_pipeline`).first();
+    const companiesCount = await env.DB.prepare(`SELECT COUNT(*) as count FROM companies`).first();
+    const projectsCount = await env.DB.prepare(`SELECT COUNT(*) as count FROM projects`).first();
+    const investmentsCount = await env.DB.prepare(`SELECT COUNT(*) as count FROM investments`).first();
+    
+    return c.json({
+      pipeline_records: pipelineCount.count,
+      companies: companiesCount.count,
+      projects: projectsCount.count,
+      investments: investmentsCount.count,
+      migration_available: pipelineCount.count > 0
+    });
+    
+  } catch (error) {
+    console.error('Migration status error:', error);
+    return c.json({ error: 'Failed to get migration status' }, 500);
+  }
+});
+
+// Migrate Projects Pipeline to Unified Structure
+app.post('/api/migrate/to-unified', async (c) => {
+  try {
+    const { env } = c;
+    
+    // Import migration function dynamically
+    const { migrateProjectsPipelineToUnified } = await import('./migration-scripts/migrate-to-unified.js');
+    
+    // Execute migration
+    const result = await migrateProjectsPipelineToUnified(env.DB);
+    
+    return c.json({
+      success: true,
+      message: 'Migration completed successfully',
+      results: result
+    });
+  } catch (error) {
+    console.error('Migration error:', error);
+    return c.json({ 
+      success: false,
+      error: 'Migration failed',
+      details: error.message 
+    }, 500);
+  }
+});
+
+// Get unified projects data
+app.get('/api/projects-unified', async (c) => {
+  try {
+    const { env } = c;
+    const { limit = 50, offset = 0, search, country, technology, stage } = c.req.query();
+
+    let query = `SELECT * FROM projects_unified WHERE 1=1`;
+    let params = [];
+
+    if (search) {
+      query += ` AND (project_name LIKE ? OR project_code LIKE ?)`;
+      params.push(`%${search}%`, `%${search}%`);
+    }
+
+    if (country) {
+      query += ` AND country = ?`;
+      params.push(country);
+    }
+
+    if (technology) {
+      query += ` AND technology = ?`;
+      params.push(technology);
+    }
+
+    if (stage) {
+      query += ` AND project_stage = ?`;
+      params.push(stage);
+    }
+
+    query += ` ORDER BY created_at DESC LIMIT ? OFFSET ?`;
+    params.push(parseInt(limit), parseInt(offset));
+
+    const result = await env.DB.prepare(query).bind(...params).all();
+    
+    return c.json(result.results || []);
+  } catch (error) {
+    console.error('Get unified projects error:', error);
+    return c.json({ error: 'Failed to fetch unified projects' }, 500);
+  }
+});
+
+// Get unified dashboard stats
+app.get('/api/dashboard-unified', async (c) => {
+  try {
+    const { env } = c;
+
+    // Projects by country
+    const projectsByCountry = await env.DB.prepare(`
+      SELECT country, COUNT(*) as count, SUM(capacity_mw_ac) as total_capacity, SUM(estimated_capex_usd) as total_investment
+      FROM projects_unified 
+      GROUP BY country
+      ORDER BY count DESC
+    `).all();
+
+    // Projects by technology
+    const projectsByTechnology = await env.DB.prepare(`
+      SELECT technology, COUNT(*) as count, SUM(capacity_mw_ac) as total_capacity
+      FROM projects_unified 
+      GROUP BY technology
+      ORDER BY count DESC
+    `).all();
+
+    // Projects by stage
+    const projectsByStage = await env.DB.prepare(`
+      SELECT project_stage, COUNT(*) as count, SUM(capacity_mw_ac) as total_capacity, AVG(expected_irr) as avg_irr
+      FROM projects_unified 
+      GROUP BY project_stage
+      ORDER BY count DESC
+    `).all();
+
+    // Overall stats
+    const overallStats = await env.DB.prepare(`
+      SELECT 
+        COUNT(*) as total_projects,
+        SUM(capacity_mw_ac) as total_capacity,
+        SUM(estimated_capex_usd) as total_investment,
+        AVG(expected_irr) as avg_irr,
+        COUNT(DISTINCT country) as countries,
+        COUNT(DISTINCT technology) as technologies
+      FROM projects_unified
+    `).first();
+
+    // Recent projects
+    const recentProjects = await env.DB.prepare(`
+      SELECT project_code, project_name, country, technology, capacity_mw_ac, estimated_capex_usd, created_at
+      FROM projects_unified 
+      ORDER BY created_at DESC 
+      LIMIT 5
+    `).all();
+
+    return c.json({
+      projectsByCountry: projectsByCountry.results || [],
+      projectsByTechnology: projectsByTechnology.results || [],
+      projectsByStage: projectsByStage.results || [],
+      overallStats: overallStats || {},
+      recentProjects: recentProjects.results || []
+    });
+  } catch (error) {
+    console.error('Dashboard unified API error:', error);
+    return c.json({ error: 'Failed to fetch dashboard data' }, 500);
+  }
+});
+
 // Main dashboard page
 app.get('/', (c) => {
   return c.html(`
@@ -1410,6 +1592,43 @@ app.get('/', (c) => {
                     </div>
                 </div>
 
+                <!-- Data Migration Section -->
+                <div class="bg-white shadow overflow-hidden sm:rounded-lg mb-6">
+                    <div class="px-4 py-5 sm:px-6">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h3 class="text-lg leading-6 font-medium text-gray-900">
+                                    <i class="fas fa-exchange-alt mr-2"></i>Migración de Datos
+                                </h3>
+                                <p class="mt-1 max-w-2xl text-sm text-gray-500">
+                                    Unificar datos de Projects_Pipeline con el sistema principal
+                                </p>
+                            </div>
+                            <div class="flex items-center space-x-3">
+                                <div id="migration-status" class="text-sm">
+                                    <!-- Status will be loaded here -->
+                                </div>
+                                <button id="migrate-data-btn" type="button" class="inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-cortex-blue hover:bg-blue-700 focus:outline-none">
+                                    <i class="fas fa-arrow-right mr-2"></i>Migrar a Sistema Principal
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="px-4 py-4 border-t border-gray-200 bg-blue-50">
+                        <div class="flex">
+                            <i class="fas fa-info-circle text-blue-400 mr-2 mt-0.5"></i>
+                            <div class="text-sm">
+                                <div class="font-medium text-blue-800">¿Qué hace la migración?</div>
+                                <div class="text-blue-700 mt-1">
+                                    Transfiere tus 62 proyectos desde Projects_Pipeline a las tablas principales (Companies, Projects, Investments) 
+                                    para que aparezcan en el dashboard principal y todos los análisis del sistema.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Projects Pipeline Data -->
                 <div class="bg-white shadow overflow-hidden sm:rounded-lg">
                     <div class="px-4 py-5 sm:px-6">
@@ -1419,7 +1638,7 @@ app.get('/', (c) => {
                                     <i class="fas fa-database mr-2"></i>Datos Sincronizados - Projects_Pipeline
                                 </h3>
                                 <p class="mt-1 max-w-2xl text-sm text-gray-500">
-                                    Datos importados desde tu hoja de Google Sheets
+                                    Datos importados desde tu hoja de Google Sheets (vista técnica)
                                 </p>
                             </div>
                             <div class="flex items-center space-x-3">

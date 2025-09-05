@@ -1765,6 +1765,99 @@ async function configureGoogleSheets(formData) {
     }
 }
 
+// ===== DATA MIGRATION FUNCTIONS =====
+
+// Initialize migration functionality
+function initializeDataMigration() {
+    loadMigrationStatus();
+    setupMigrationEvents();
+}
+
+// Setup migration event listeners
+function setupMigrationEvents() {
+    const migrateBtn = document.getElementById('migrate-data-btn');
+    if (migrateBtn) {
+        migrateBtn.addEventListener('click', performDataMigration);
+    }
+}
+
+// Load migration status
+async function loadMigrationStatus() {
+    try {
+        const response = await axios.get('/api/data/migration-status');
+        const status = response.data;
+        
+        const statusDiv = document.getElementById('migration-status');
+        if (statusDiv) {
+            statusDiv.innerHTML = `
+                <div class="text-xs space-y-1">
+                    <div><strong>Pipeline:</strong> ${status.pipeline_records} registros</div>
+                    <div><strong>Sistema:</strong> ${status.companies} empresas, ${status.projects} proyectos, ${status.investments} inversiones</div>
+                </div>
+            `;
+        }
+        
+        const migrateBtn = document.getElementById('migrate-data-btn');
+        if (migrateBtn) {
+            if (!status.migration_available) {
+                migrateBtn.disabled = true;
+                migrateBtn.innerHTML = '<i class="fas fa-check mr-2"></i>Sin datos para migrar';
+                migrateBtn.className = migrateBtn.className.replace('bg-cortex-blue hover:bg-blue-700', 'bg-gray-400');
+            } else if (status.projects > 0) {
+                migrateBtn.innerHTML = '<i class="fas fa-refresh mr-2"></i>Actualizar Sistema Principal';
+            }
+        }
+        
+    } catch (error) {
+        console.error('Error loading migration status:', error);
+        const statusDiv = document.getElementById('migration-status');
+        if (statusDiv) {
+            statusDiv.innerHTML = '<div class="text-xs text-red-600">Error al cargar estado</div>';
+        }
+    }
+}
+
+// Perform data migration
+async function performDataMigration() {
+    const migrateBtn = document.getElementById('migrate-data-btn');
+    if (!migrateBtn) return;
+    
+    const originalHTML = migrateBtn.innerHTML;
+    migrateBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Migrando datos...';
+    migrateBtn.disabled = true;
+    
+    try {
+        const response = await axios.post('/api/data/migrate-pipeline');
+        
+        if (response.data.success) {
+            const results = response.data.results;
+            showSuccess(`Migración exitosa! Creadas: ${results.companies.created} empresas, ${results.projects.created} proyectos, ${results.investments.created} inversiones`);
+            
+            // Refresh migration status
+            loadMigrationStatus();
+            
+            // Suggest user to go to main dashboard
+            setTimeout(() => {
+                const goToDashboard = confirm('¡Migración completada! ¿Quieres ir al Dashboard principal para ver tus proyectos?');
+                if (goToDashboard) {
+                    showSection('dashboard');
+                }
+            }, 2000);
+            
+        } else {
+            throw new Error(response.data.error || 'Migration failed');
+        }
+        
+    } catch (error) {
+        console.error('Migration error:', error);
+        const message = error.response?.data?.details || error.response?.data?.error || error.message;
+        showError(`Error en migración: ${message}`);
+    } finally {
+        migrateBtn.innerHTML = originalHTML;
+        migrateBtn.disabled = false;
+    }
+}
+
 // Initialize when sheets section is shown
 document.addEventListener('DOMContentLoaded', function() {
     const originalShowSection = window.showSection;
@@ -1774,7 +1867,10 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         
         if (section === 'sheets') {
-            setTimeout(initializeProjectsPipeline, 100);
+            setTimeout(() => {
+                initializeProjectsPipeline();
+                initializeDataMigration();
+            }, 100);
         }
     };
 });
