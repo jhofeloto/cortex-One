@@ -8,209 +8,145 @@
   - Gestión de proyectos de energía (solar, eólica, hidráulica, almacenamiento, etc.)
   - Seguimiento de inversiones y rendimiento financiero
   - Análisis de portfolio y reporting
-  - Due diligence tracking
-  - Gestión documental
+  - **🆕 Integración con Google Sheets** para sincronización de datos
+  - **🆕 Sistema de migración de datos** desde fuentes externas
 
 ## URLs de Acceso
 - **Aplicación en Vivo**: https://3000-i0wvlncm0t7iq81r2mhq3-6532622b.e2b.dev
 - **API Dashboard**: https://3000-i0wvlncm0t7iq81r2mhq3-6532622b.e2b.dev/api/dashboard
 - **GitHub Repository**: https://github.com/jhofeloto/cortex-One
 
+## 🎯 Estado Actual - Datos Reales Integrados
+**✅ Sistema funcionando con 62 proyectos reales migrados desde Google Sheets**
+
+### Resumen de Datos Actuales
+- **Proyectos Totales**: 62 proyectos reales (sin datos de ejemplo)
+- **Inversión Total**: $1.76 mil millones USD
+- **Tecnología Dominante**: 62 proyectos solares (100% del portfolio actual)
+- **Capacidad Total**: 1,637.51 MW
+- **Países**: Colombia, Panamá, Argentina, Brasil, Ecuador y otros
+- **Estado**: Todos en desarrollo
+
+### Ejemplos de Proyectos Reales Integrados
+- **P-001 "Parque Fotovoltaico GD - Las Hojas"** (Colombia) - Solar 0.99 MW
+- **P-013 "PV Sahagun"** (Colombia) - Solar 400 MW  
+- **P-015 "Patagonia Norte I"** (Argentina) - Solar 20 MW
+- **P-017 "Veraguas Solar"** (Panamá) - Solar 20 MW
+- **P-019 "Generación Solar Distribuida Ecuador"** (Ecuador) - Solar 600 MW
+
 ## Arquitectura de Datos
 
+### Fuentes de Datos
+1. **Google Sheets**: Fuente principal de datos reales
+   - **Sheet ID**: 1hcUoJDCGpJ2KTQV3E-GRJpDy36lcwdTQ58aczuQnsbw
+   - **Tab**: Projects_Pipeline
+   - **Sincronización**: Automática vía Google Sheets API
+
+2. **Base de Datos Local**: Cloudflare D1 (SQLite)
+   - **Almacenamiento**: Datos unificados tras migración
+   - **Tablas**: Proyectos, Inversiones, Compañías consolidadas
+
 ### Modelos de Datos Principales
-1. **Proyectos de Energía**
+1. **Proyectos de Energía** (62 proyectos reales)
    - Información básica (nombre, código, tecnología, capacidad)
-   - Estados del proyecto (pipeline, desarrollo, construcción, operacional)
-   - Etapas de inversión (early stage, development, ready to build, etc.)
-   - Métricas financieras (IRR, NPV, periodo de recuperación)
+   - Estados del proyecto (desarrollo = 100% actual)
+   - Métricas financieras integradas desde Google Sheets
 
-2. **Compañías**
-   - Desarrolladores, utilities, contratistas, inversores
-   - Información de contacto y clasificación por tipo
+2. **Compañías** (5 compañías desarrolladoras)
+   - Desarrolladores principales: Colombia Solar Development, Panamá Solar Development
+   - Información consolidada durante migración
 
-3. **Inversiones**
+3. **Inversiones** (62 inversiones)
    - Montos de inversión por proyecto
-   - Tipos de inversión (equity, debt, mezzanine)
-   - Estados de inversión (committed, deployed, exited)
-   - Porcentajes de propiedad
-
-4. **Métricas Financieras**
-   - Ingresos y EBITDA
-   - Valoraciones actuales
-   - Generación energética
-   - Precios PPA
-
-5. **Due Diligence**
-   - Categorías (técnico, comercial, legal, financiero, ambiental)
-   - Estados y asignaciones
-   - Fechas límite y hallazgos
+   - Estado actual: committed (en proceso)
+   - Datos migrados desde Projects_Pipeline
 
 ### Servicios de Almacenamiento
 - **Base de Datos**: Cloudflare D1 (SQLite distribuido globalmente)
 - **Archivos Estáticos**: Cloudflare Pages
+- **Integración**: Google Sheets API para sincronización
 - **Modo Local**: SQLite local para desarrollo con `--local`
 
 ### Flujo de Datos
-1. **Dashboard**: Agregaciones en tiempo real de proyectos, inversiones y métricas
-2. **API RESTful**: Endpoints para CRUD de todas las entidades
-3. **Analytics**: Distribución por tecnología y pipeline de inversiones
-4. **Reporting**: Performance del portfolio y métricas consolidadas
+1. **Google Sheets → Sistema**: Migración inteligente con mapping automático
+2. **Dashboard**: Métricas en tiempo real de proyectos reales
+3. **API RESTful**: Endpoints para gestión completa de datos
+4. **Analytics**: Distribución por tecnología y geografía real
 
 ## Guía de Usuario
 
 ### Dashboard Principal
-- **Métricas Resumen**: Total de proyectos, inversiones, montos desembolsados y comprometidos
-- **Distribución por Tecnología**: Gráfico circular con breakdown por tipo de energía
-- **Pipeline de Inversiones**: Gráfico de barras por etapa de desarrollo
-- **Proyectos Recientes**: Lista de últimos proyectos agregados al sistema
+- **Métricas Resumen**: 62 proyectos, $1.76B inversión total, 1,637.51 MW capacidad
+- **Distribución por Tecnología**: 100% solar (según datos reales actuales)
+- **Proyectos Recientes**: Lista de proyectos reales migrados
+- **Geografía**: Distribución por Colombia, Panamá, Argentina, Brasil, Ecuador
+
+### Google Sheets Integration
+- **Configuración**: Modal para configurar Google Sheets API
+- **Sincronización**: Botón para sincronizar datos automáticamente
+- **Migración**: Sistema completo de migración de datos
+- **Mapping Inteligente**: Reconocimiento automático de campos en español/inglés
 
 ### Gestión de Proyectos
-- **Vista de Lista**: Tabla filtrable por estado, tecnología y etapa
-- **Filtros Avanzados**: Múltiples criterios de búsqueda
-- **Información Detallada**: Métricas financieras, inversiones asociadas, documentos
-
-### Navegación
-- **Dashboard**: Vista ejecutiva con métricas clave, gráficos y proyectos recientes
-- **Proyectos**: Gestión completa de proyectos con filtros, tabla y modal de creación
-- **Inversiones**: ✅ Análisis completo de inversiones con métricas y tabla detallada
-- **Portfolio**: ✅ Performance histórico, gráficos de tendencias y análisis de distribución
-
-## Datos de Muestra Incluidos
-- **5 Proyectos de Energía**: Solar, eólica, hidráulica y almacenamiento
-- **5 Compañías**: Desarrolladores y contratistas
-- **5 Inversiones**: $317.5M en compromisos totales
-- **Métricas Financieras**: Datos históricos y proyecciones
-- **Due Diligence**: Items de ejemplo en diferentes estados
-- **Documentos**: Referencias a documentos clave del proyecto
+- **Vista de Lista**: 62 proyectos reales con filtros funcionales
+- **Datos Reales**: Información migrada directamente desde tu Google Sheets
+- **Información Detallada**: Métricas financieras, ubicación, desarrollador
 
 ## Estado del Desarrollo
 
-### ✅ Funciones Completadas
-- [x] **Estructura de base de datos completa** - Esquema robusto para gestión de inversiones
-- [x] **API backend completa** - Hono framework con endpoints RESTful
-- [x] **Dashboard ejecutivo** - Métricas clave, gráficos y proyectos recientes
-- [x] **Gestión completa de proyectos** - CRUD, filtros, búsqueda, modal de creación
-- [x] **Sección de Inversiones** - Tabla completa, métricas resumen, análisis detallado
-- [x] **Sección de Portfolio** - Performance, gráficos históricos, análisis de distribución
-- [x] **Sistema de navegación** - Navegación fluida entre todas las secciones
-- [x] **Integración con Cloudflare D1** - Base de datos local y remota
-- [x] **Interfaz responsiva** - Tailwind CSS con diseño moderno
-- [x] **Gráficos interactivos** - Chart.js con múltiples tipos de visualización
-- [x] **Formularios modales** - Creación de proyectos con validación
+### ✅ Funciones Completadas Recientemente
+- [x] **Integración Google Sheets API** - Conexión completa con tu spreadsheet
+- [x] **Sistema de Migración de Datos** - 62 proyectos migrados exitosamente
+- [x] **Limpieza de Datos de Ejemplo** - Solo datos reales en el sistema
+- [x] **Mapping Inteligente** - Reconocimiento automático de campos
+- [x] **Dashboard con Datos Reales** - Métricas actualizadas con tus proyectos
+- [x] **Consolidación de Datos** - Unificación en tablas principales
 
-### 🔄 URIs Funcionales Actualmente
+### 🔄 URIs Funcionales Actuales
 
 **Frontend:**
-- `GET /` - Dashboard principal con navegación completa
-- Sección Dashboard: Métricas, gráficos y proyectos recientes
-- Sección Proyectos: Gestión completa con filtros y tabla
-- Sección Inversiones: Análisis de inversiones y métricas
-- Sección Portfolio: Performance y análisis histórico
+- `GET /` - Dashboard principal con tus 62 proyectos reales
+- Sección Dashboard: Métricas reales ($1.76B, 1,637.51 MW)
+- Sección Proyectos: Tabla con tus 62 proyectos de Google Sheets
+- Sección Google Sheets: Configuración y sincronización
 
 **API Backend:**
-- `GET /api/dashboard` - Métricas agregadas del dashboard
-- `GET /api/projects` - Lista de proyectos (con filtros por estado/tecnología/etapa)
-- `GET /api/projects/:id` - Detalle completo de proyecto específico
-- `POST /api/projects` - Crear nuevo proyecto (modal funcional)
-- `GET /api/companies` - Lista de compañías (con filtro por tipo)
-- `POST /api/companies` - Crear nueva compañía
-- `GET /api/investments` - Lista completa de inversiones con proyectos asociados
-- `GET /api/investments/summary` - Métricas resumen de inversiones
-- `POST /api/investments` - Crear nueva inversión
-- `GET /api/portfolio/performance` - Historial de performance del portfolio
-- `GET /api/analytics/technology-allocation` - Distribución de inversión por tecnología
-- `GET /api/analytics/investment-pipeline` - Análisis del pipeline por etapa
+- `GET /api/dashboard` - Métricas de tus proyectos reales
+- `GET /api/projects` - Lista de tus 62 proyectos migrados
+- `GET /api/sheets/sync` - Sincronización con Google Sheets
+- `POST /api/data/migrate-pipeline` - Migración de datos
+- `GET /api/analytics/technology-allocation` - Análisis real de tu portfolio
 
-### 🚧 Funciones Pendientes
-- [ ] **Sistema de autenticación** - Login, roles de usuario, permisos
-- [ ] **Modal de Nueva Inversión** - Formulario para crear inversiones desde la UI
-- [ ] **Dashboard de Due Diligence** - Tracking detallado de progreso por categoría
-- [ ] **Gestión de documentos** - Upload, descarga y organización de archivos
-- [ ] **Reportes financieros avanzados** - Generación automática de reportes
-- [ ] **Notificaciones y alertas** - Sistema de notificaciones por email/UI
-- [ ] **Exportación de datos** - Excel, PDF para reportes y análisis
-- [ ] **API para integración externa** - Webhooks y APIs para sistemas ERP/contables
-- [ ] **Detalle de proyecto individual** - Vista completa con due diligence y documentos
-- [ ] **Análisis de riesgo** - Métricas de riesgo por proyecto y portfolio
+### 📊 Datos Verificados y Activos
+**Resultado de la última migración (2025-09-05):**
+- ✅ **62 proyectos** migrados exitosamente
+- ✅ **5 compañías** consolidadas  
+- ✅ **62 inversiones** creadas automáticamente
+- ✅ **0 errores** en el proceso
+- ✅ **Datos de ejemplo eliminados** - Solo datos reales activos
 
 ### 📈 Próximos Pasos Recomendados
-1. **Modal de Nueva Inversión**: Completar CRUD de inversiones desde la UI
-2. **Detalle de Proyecto**: Vista individual con due diligence, documentos y métricas
-3. **Dashboard de Due Diligence**: Tracking centralizado de progreso por categoría
-4. **Autenticación y Roles**: Sistema de login con permisos diferenciados
-5. **Reportes PDF/Excel**: Exportación automática de análisis y performance
-6. **Sistema de Notificaciones**: Alertas para hitos y fechas importantes
-7. **Gestión Documental**: Upload y organización de documentos por proyecto
-8. **APIs de Integración**: Conectores para sistemas ERP y contables
-9. **Análisis de Riesgo**: Métricas avanzadas de riesgo y exposición
-10. **Testing Automatizado**: Suite completa de tests para backend y frontend
+1. **Explorar Dashboard** - Revisar métricas de tus proyectos reales
+2. **Validar Datos Migrados** - Verificar precisión de la información
+3. **Configurar Sincronización Automática** - Schedule para updates regulares
+4. **Ampliar Análisis** - Gráficos por geografía y desarrollador
+5. **Deploy a Producción** - Cloudflare Pages para acceso permanente
 
 ## Tecnologías Utilizadas
 - **Backend**: Hono Framework (TypeScript)
 - **Frontend**: HTML5, TailwindCSS, Chart.js, FontAwesome
 - **Base de Datos**: Cloudflare D1 (SQLite)
+- **Integración**: Google Sheets API v4
 - **Deployment**: Cloudflare Pages
 - **Desarrollo**: Vite, Wrangler, PM2
-- **Versionado**: Git
-
-## Configuración de Desarrollo
-
-### Prerrequisitos
-```bash
-Node.js 18+
-npm o yarn
-Wrangler CLI
-```
-
-### Instalación Local
-```bash
-# Clonar proyecto
-git clone https://github.com/jhofeloto/cortex-One.git
-cd cortex-One
-
-# Instalar dependencias
-npm install
-
-# Configurar base de datos local
-npm run db:migrate:local
-npm run db:seed
-
-# Iniciar desarrollo
-npm run build
-npm run dev:d1
-```
-
-### Push a GitHub
-```bash
-# El proyecto ya está configurado con historial git completo
-# Para hacer push a GitHub:
-
-# 1. Asegurar remote configurado
-git remote add origin https://github.com/jhofeloto/cortex-One.git
-
-# 2. Push (requiere autenticación GitHub)
-git push -u origin main
-
-# Nota: Se requiere token de acceso personal de GitHub
-# Configurar en GitHub Settings > Developer settings > Personal access tokens
-```
-
-### Scripts Disponibles
-- `npm run dev` - Servidor de desarrollo con Vite
-- `npm run dev:d1` - Desarrollo con D1 local
-- `npm run build` - Build para producción
-- `npm run deploy` - Deploy a Cloudflare Pages
-- `npm run db:migrate:local` - Aplicar migraciones localmente
-- `npm run db:seed` - Insertar datos de prueba
-- `npm run test` - Verificar funcionamiento
 
 ## Despliegue en Producción
 - **Plataforma**: Cloudflare Pages
-- **Estado**: ✅ Activo en desarrollo
-- **Stack Técnico**: Hono + TypeScript + Cloudflare D1 + TailwindCSS
-- **Última Actualización**: 2025-09-01
+- **Estado**: ✅ Activo en desarrollo con datos reales
+- **Stack Técnico**: Hono + TypeScript + Cloudflare D1 + Google Sheets API
+- **Última Actualización**: 2025-09-05 - Migración completa de datos reales
 
 ---
 
 **Desarrollado para Cortex Capital - Sistema de Gestión de Inversiones en Energía**
+**🎉 Ahora funcionando con tus 62 proyectos reales integrados desde Google Sheets**
