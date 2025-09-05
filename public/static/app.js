@@ -1360,11 +1360,18 @@ async function testSheetsConnection() {
         btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Probando...';
         btn.disabled = true;
         
-        // This would test the actual connection
-        // For now, simulate a test
-        await new Promise(resolve => setTimeout(resolve, 2000));
+        // Test the actual connection
+        const response = await axios.post('/api/sheets/test', {
+            sheetId: config.spreadsheet_id,
+            apiKey: config.api_key,
+            sheetName: formData.get('sheet_name') || 'Projects_Pipeline'
+        });
         
-        showSuccess('Conexión exitosa con Google Sheets');
+        if (response.data.success) {
+            showSuccess(`Conexión exitosa! Encontradas ${response.data.headerCount} columnas y ${response.data.recordCount} filas.`);
+        } else {
+            throw new Error(response.data.message || 'Connection test failed');
+        }
         
         btn.innerHTML = originalText;
         btn.disabled = false;
@@ -1554,7 +1561,7 @@ async function loadProjectsPipelineData(search = '') {
         
     } catch (error) {
         console.error('Error loading pipeline data:', error);
-        showNotification('Error al cargar datos del pipeline', 'error');
+        showError('Error al cargar datos del pipeline');
     }
 }
 
@@ -1695,7 +1702,7 @@ async function syncProjectsPipeline() {
         const response = await axios.post('/api/sheets/sync');
         
         if (response.data.success) {
-            showNotification(`Sincronización exitosa: ${response.data.results.synced} registros`, 'success');
+            showSuccess(`Sincronización exitosa: ${response.data.results.synced} registros`);
             loadProjectsPipelineData(); // Refresh data
             loadSheetsConfig(); // Refresh config status
         } else {
@@ -1704,7 +1711,7 @@ async function syncProjectsPipeline() {
     } catch (error) {
         console.error('Sync error:', error);
         const message = error.response?.data?.details || error.response?.data?.error || error.message;
-        showNotification(`Error en sincronización: ${message}`, 'error');
+        showError(`Error en sincronización: ${message}`);
     } finally {
         if (syncBtn) {
             syncBtn.innerHTML = originalHTML;
@@ -1737,7 +1744,7 @@ async function configureGoogleSheets(formData) {
         });
 
         if (configResponse.data.success) {
-            showNotification('Configuración guardada exitosamente', 'success');
+            showSuccess('Configuración guardada exitosamente');
             loadSheetsConfig(); // Refresh config display
             
             // Close modal
@@ -1753,7 +1760,7 @@ async function configureGoogleSheets(formData) {
     } catch (error) {
         console.error('Configuration error:', error);
         const message = error.response?.data?.details || error.response?.data?.error || error.message;
-        showNotification(`Error de configuración: ${message}`, 'error');
+        showError(`Error de configuración: ${message}`);
         return false;
     }
 }
