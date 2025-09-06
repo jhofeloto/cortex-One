@@ -23,6 +23,22 @@ document.addEventListener('DOMContentLoaded', function() {
     setupModals();
     setupAllForms();
     setupGoogleAuth();
+    
+    // Handle URL parameters for initial page load
+    const urlParams = new URLSearchParams(window.location.search);
+    const page = urlParams.get('page');
+    
+    if (page) {
+        // Small delay to ensure all initialization is complete
+        setTimeout(() => {
+            showSection(page);
+        }, 100);
+    } else {
+        // Default to executive section
+        setTimeout(() => {
+            showSection('executive');
+        }, 100);
+    }
 });
 
 // Handle window resize properly for charts
@@ -64,9 +80,24 @@ function updateActiveNavLink(activeLink) {
     activeLink.classList.add('border-cortex-blue', 'text-gray-900');
 }
 
+function updateNavigation(sectionName) {
+    const navLinks = document.querySelectorAll('.nav-link');
+    navLinks.forEach(link => {
+        link.classList.remove('border-cortex-blue', 'text-gray-900');
+        link.classList.add('border-transparent', 'text-gray-500');
+        
+        // Check if this link corresponds to the current section
+        const href = link.getAttribute('href');
+        if (href && (href.includes(sectionName) || href === `#${sectionName}`)) {
+            link.classList.remove('border-transparent', 'text-gray-500');
+            link.classList.add('border-cortex-blue', 'text-gray-900');
+        }
+    });
+}
+
 function showSection(sectionName) {
     // Hide all sections
-    const sections = ['executive', 'dashboard', 'projects', 'investments', 'portfolio', 'sheets'];
+    const sections = ['executive', 'pipeline', 'milestones', 'financials', 'dataroom', 'dashboard', 'projects', 'investments', 'portfolio', 'sheets'];
     sections.forEach(section => {
         const element = document.getElementById(`${section}-section`);
         if (element) {
@@ -91,6 +122,26 @@ function showSection(sectionName) {
         case 'executive':
             if (typeof initializeExecutiveView === 'function') {
                 initializeExecutiveView();
+            }
+            break;
+        case 'pipeline':
+            if (typeof initializePipelineDeepDive === 'function') {
+                initializePipelineDeepDive();
+            }
+            break;
+        case 'milestones':
+            if (typeof initializeMilestonesRTB === 'function') {
+                initializeMilestonesRTB();
+            }
+            break;
+        case 'financials':
+            if (typeof initializeFinancials === 'function') {
+                initializeFinancials();
+            }
+            break;
+        case 'dataroom':
+            if (typeof initializeDataRoom === 'function') {
+                initializeDataRoom();
             }
             break;
         case 'dashboard':
@@ -1042,6 +1093,11 @@ function setupDropdowns() {
             actionDropdown.classList.add('hidden');
             syncSheetsNow();
         });
+        
+        document.getElementById('sync-enhanced-action')?.addEventListener('click', () => {
+            actionDropdown.classList.add('hidden');
+            syncSheetsEnhanced();
+        });
     }
     
     // User dropdown
@@ -1947,5 +2003,182 @@ async function generateExecutiveReport() {
     }
 }
 
-// Make function globally available
+// Enhanced Synchronization Functions
+async function syncSheetsEnhanced() {
+    console.log('🔄 Starting enhanced synchronization...');
+    
+    try {
+        // Show loading notification
+        showLoading('Ejecutando sincronización avanzada...');
+        
+        // Call enhanced sync endpoint
+        const response = await axios.post('/api/sheets/sync-enhanced', {
+            force: false
+        });
+        
+        const results = response.data;
+        
+        if (results.success) {
+            // Show detailed success message
+            const message = `
+                <div class="space-y-2">
+                    <div class="font-semibold text-green-800">✅ Sincronización Completada</div>
+                    <div class="text-sm">
+                        <div>📊 Procesados: ${results.results.total_processed} registros</div>
+                        <div>⏱️ Duración: ${(results.results.duration_ms / 1000).toFixed(2)}s</div>
+                        <div>🎯 Tasa de éxito: ${results.results.success_rate}%</div>
+                        <div>📈 Consistencia: ${results.results.data_consistency.overall_score}%</div>
+                    </div>
+                </div>
+            `;
+            
+            showSuccess(message);
+            
+            // Show recommendations if any
+            if (results.results.recommendations && results.results.recommendations.length > 0) {
+                setTimeout(() => {
+                    showSyncRecommendations(results.results.recommendations);
+                }, 2000);
+            }
+            
+            // Refresh current section data
+            refreshCurrentSection();
+            
+        } else {
+            showError(`Sincronización falló: ${results.message}`);
+            
+            if (results.results && results.results.recommendations) {
+                setTimeout(() => {
+                    showSyncRecommendations(results.results.recommendations);
+                }, 1000);
+            }
+        }
+        
+    } catch (error) {
+        console.error('Enhanced sync error:', error);
+        showError('Error en sincronización avanzada: ' + (error.response?.data?.details || error.message));
+    }
+}
+
+function showSyncRecommendations(recommendations) {
+    const modal = document.createElement('div');
+    modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+    
+    modal.innerHTML = `
+        <div class="bg-white rounded-lg p-6 max-w-2xl max-h-96 overflow-y-auto">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold text-gray-900">
+                    <i class="fas fa-lightbulb text-yellow-500 mr-2"></i>
+                    Recomendaciones de Sincronización
+                </h3>
+                <button onclick="this.closest('.fixed').remove()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="space-y-3">
+                ${recommendations.map(rec => `
+                    <div class="flex items-start p-3 rounded-lg ${getRecommendationStyle(rec.type)}">
+                        <i class="fas ${getRecommendationIcon(rec.type)} mr-3 mt-1"></i>
+                        <div>
+                            <div class="font-medium">${rec.sheet ? `[${rec.sheet}]` : ''} ${rec.message}</div>
+                            ${rec.errors && rec.errors.length > 0 ? `
+                                <div class="text-xs mt-2 space-y-1">
+                                    ${rec.errors.slice(0, 3).map(err => `<div>• ${err}</div>`).join('')}
+                                    ${rec.errors.length > 3 ? `<div>• ... y ${rec.errors.length - 3} más</div>` : ''}
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                `).join('')}
+            </div>
+        </div>
+    `;
+    
+    document.body.appendChild(modal);
+}
+
+function getRecommendationStyle(type) {
+    switch (type) {
+        case 'success': return 'bg-green-50 border border-green-200 text-green-800';
+        case 'warning': return 'bg-yellow-50 border border-yellow-200 text-yellow-800';
+        case 'error': return 'bg-red-50 border border-red-200 text-red-800';
+        case 'info': return 'bg-blue-50 border border-blue-200 text-blue-800';
+        default: return 'bg-gray-50 border border-gray-200 text-gray-800';
+    }
+}
+
+function getRecommendationIcon(type) {
+    switch (type) {
+        case 'success': return 'fa-check-circle text-green-500';
+        case 'warning': return 'fa-exclamation-triangle text-yellow-500';
+        case 'error': return 'fa-times-circle text-red-500';
+        case 'info': return 'fa-info-circle text-blue-500';
+        default: return 'fa-info-circle text-gray-500';
+    }
+}
+
+async function getSyncStatus() {
+    try {
+        const response = await axios.get('/api/sheets/sync-status');
+        return response.data;
+    } catch (error) {
+        console.error('Error getting sync status:', error);
+        return null;
+    }
+}
+
+function refreshCurrentSection() {
+    // Determine current section and refresh its data
+    const currentSection = getCurrentSection();
+    
+    switch (currentSection) {
+        case 'executive':
+            if (typeof initializeMcKinseyExecutiveView === 'function') {
+                initializeMcKinseyExecutiveView();
+            }
+            break;
+        case 'pipeline':
+            if (typeof initializePipelineDeepDive === 'function') {
+                initializePipelineDeepDive();
+            }
+            break;
+        case 'milestones':
+            if (typeof initializeMilestonesRTB === 'function') {
+                initializeMilestonesRTB();
+            }
+            break;
+        case 'financials':
+            if (typeof initializeFinancials === 'function') {
+                initializeFinancials();
+            }
+            break;
+        case 'dataroom':
+            if (typeof initializeDataRoom === 'function') {
+                initializeDataRoom();
+            }
+            break;
+        default:
+            if (typeof loadDashboardData === 'function') {
+                loadDashboardData();
+            }
+    }
+}
+
+function getCurrentSection() {
+    const sections = ['dashboard', 'executive', 'pipeline', 'milestones', 'financials', 'dataroom'];
+    for (const section of sections) {
+        const element = document.getElementById(`${section}-section`);
+        if (element && !element.classList.contains('hidden')) {
+            return section;
+        }
+    }
+    return 'dashboard';
+}
+
+// Make functions globally available
 window.generateExecutiveReport = generateExecutiveReport;
+window.showSection = showSection;
+window.updateNavigation = updateNavigation;
+window.loadDashboardData = loadDashboardData;
+window.syncSheetsEnhanced = syncSheetsEnhanced;
+window.getSyncStatus = getSyncStatus;

@@ -7,14 +7,19 @@ let executiveCharts = {};
 async function initializeExecutiveView() {
     console.log('Initializing Executive View...');
     
-    // Cargar datos
-    await Promise.all([
-        loadHeroKPIs(),
-        loadDealFunnel(),
-        loadTopDeals(),
-        loadCountryMap(),
-        loadCapexVsBudget()
-    ]);
+    // Llamar a la nueva vista McKinsey
+    if (typeof initializeMcKinseyExecutiveView === 'function') {
+        await initializeMcKinseyExecutiveView();
+    } else {
+        // Fallback a funciones originales
+        await Promise.all([
+            loadHeroKPIs(),
+            loadDealFunnel(),
+            loadTopDeals(),
+            loadCountryMap(),
+            loadCapexVsBudget()
+        ]);
+    }
     
     console.log('Executive View initialized');
 }
@@ -22,30 +27,33 @@ async function initializeExecutiveView() {
 // Cargar Hero KPIs
 async function loadHeroKPIs() {
     try {
-        const response = await axios.get('/api/executive/hero-kpis');
+        const response = await axios.get('/api/multi-sheets/executive/stats');
         const data = response.data;
+        
+        console.log('Hero KPIs data:', data); // Debug log
         
         // Actualizar Hero KPIs
         document.getElementById('hero-projects').textContent = data.total_projects || 0;
         document.getElementById('hero-risk-adj-mw').textContent = 
-            (data.risk_adj_mw || 0).toLocaleString(undefined, {maximumFractionDigits: 0}) + ' MW';
+            (data.total_mw || 0).toLocaleString(undefined, {maximumFractionDigits: 0}) + ' MW';
         document.getElementById('hero-risk-adj-capex').textContent = 
-            '$' + ((data.risk_adj_capex || 0) / 1000000).toLocaleString(undefined, {maximumFractionDigits: 0}) + 'M';
+            '$' + ((data.total_capex || 0) / 1000000).toLocaleString(undefined, {maximumFractionDigits: 0}) + 'M';
         document.getElementById('hero-risk-adj-co2').textContent = 
-            ((data.risk_adj_co2_yr || 0) / 1000000).toLocaleString(undefined, {maximumFractionDigits: 1}) + 'M tCO₂/yr';
+            ((data.total_co2_savings || 0) / 1000000).toLocaleString(undefined, {maximumFractionDigits: 1}) + 'M tCO₂/yr';
         document.getElementById('hero-rtb-90d').textContent = data.rtb_next_90_days || 0;
         document.getElementById('hero-pipeline-pct').textContent = 
             (data.avg_pipeline_percentage || 0).toFixed(1) + '%';
             
     } catch (error) {
         console.error('Error loading Hero KPIs:', error);
+        console.error('Error details:', error.response?.data);
     }
 }
 
 // Cargar Deal Funnel
 async function loadDealFunnel() {
     try {
-        const response = await axios.get('/api/executive/deal-funnel');
+        const response = await axios.get('/api/multi-sheets/executive/deal-funnel');
         const data = response.data;
         
         // Crear gráfico de Deal Funnel
@@ -118,7 +126,7 @@ async function loadDealFunnel() {
 // Cargar Top 10 Deals
 async function loadTopDeals() {
     try {
-        const response = await axios.get('/api/executive/top-deals-co2');
+        const response = await axios.get('/api/multi-sheets/executive/top-deals');
         const data = response.data;
         
         const container = document.getElementById('top-deals-list');
